@@ -11,6 +11,8 @@ Configure `jev-curate` with environment variables, built-in presets, or custom r
 | --- | --- | --- | --- |
 | `TYPESAFE_API_KEY` | Yes (unless `--dry-run`) | None | Authenticates requests to `https://api.typesafe.ai/v1/systemone`. Non-dry-run CLI execution exits with an error if unset. |
 | `JEV_MODEL` | No | `jev-latest` | Overrides the Jev model name. CLI `--model` flag takes precedence over `JEV_MODEL`. |
+| `TYPESAFE_ENDPOINT` | No | None | Custom API endpoint URL for offline mock testing. CLI `--endpoint` flag takes precedence over `TYPESAFE_ENDPOINT`. |
+| `HF_TOKEN` | No | None | Hugging Face token for private or gated `hf://datasets/...` inputs. `jev-curate` sends it as a bearer token only when fetching from `https://huggingface.co/`. |
 
 ## Built-in presets
 
