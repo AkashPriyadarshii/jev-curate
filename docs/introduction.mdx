@@ -19,9 +19,9 @@ description: High-throughput synthetic and pretraining dataset sifter in Rust an
 
 | Target | Rust | Python |
 | :--- | :--- | :--- |
-| **Linux** | `cargo install jev-curate` or release `tar.gz` | `pip install jev-curate` (manylinux wheel) |
-| **macOS** | `cargo install jev-curate` or `tar.gz` (`x86_64`, `arm64`) | `pip install jev-curate` (universal2 wheel) |
-| **Windows** | `cargo install jev-curate` or release `zip` | `pip install jev-curate` (Windows wheel) |
+| **Linux** | `cargo install jev-curate --version 0.3.0-beta.1` or release `tar.gz` | `pip install --pre jev-curate` (manylinux wheel) |
+| **macOS** | `cargo install jev-curate --version 0.3.0-beta.1` or `tar.gz` (`x86_64`, `arm64`) | `pip install --pre jev-curate` (universal2 wheel) |
+| **Windows** | `cargo install jev-curate --version 0.3.0-beta.1` or release `zip` | `pip install --pre jev-curate` (Windows wheel) |
 
 - **Inputs:** Local `.parquet` and `.jsonl` files, standard input (`-`), `hf://datasets/<owner>/<repo>/<path>`, and `https://` URLs.
 - **Outputs:** `jsonl` (default) or Apache Parquet (`--format parquet`, preserving the input Arrow schema).
