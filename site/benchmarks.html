@@ -8,8 +8,8 @@ Keywords: jev-curate benchmark, jev rows per second, TypeSafe Jev throughput, da
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>jev-curate benchmark: 23.9 rows/sec measured</title>
-  <meta name="description" content="Measured throughput for jev-curate, the TypeSafe Jev dataset sifter. Real numbers from a reproducible mock-server benchmark, not claims.">
+  <title>jev-curate benchmark: 23.97 rows/sec (24.0 rows/sec) measured, rate-limiter-clamped</title>
+  <meta name="description" content="Measured throughput for jev-curate, the TypeSafe Jev dataset sifter. Reproducible mock-server benchmark (rate-limiter-clamped at 20 req/s default) and org quota constraints.">
   <meta property="og:title" content="jev-curate benchmarks - measured, not claimed">
   <meta property="og:description" content="Real rows/sec numbers from a reproducible mock-server benchmark of the jev-curate Rust pipeline.">
   <meta property="og:type" content="website">
@@ -42,7 +42,7 @@ Keywords: jev-curate benchmark, jev rows per second, TypeSafe Jev throughput, da
         "price": "0",
         "priceCurrency": "USD"
       },
-      "description": "Streaming dataset sifter powered by TypeSafe Jev. Measures 23.9 rows/sec per node on a local wiremock benchmark (20 req/s limiter); 1,500+ rows/sec cluster target on 63 nodes.",
+      "description": "Streaming dataset sifter powered by TypeSafe Jev. Measures 23.97 rows/sec (~24.0 rows/sec) per node on a local wiremock harness (rate-limiter-clamped at 20 req/s default); multi-node scaling toward 1,500+ rows/sec is constrained by TypeSafe org quotas (80 req/s, 100k tok/s default).",
       "url": "https://jev-curate.vercel.app/",
       "codeRepository": "https://github.com/AkashPriyadarshii/jev-curate",
       "sameAs": [
@@ -112,8 +112,8 @@ Keywords: jev-curate benchmark, jev rows per second, TypeSafe Jev throughput, da
     <section class="hero">
       <div class="hero-copy">
         <p class="eyebrow">Instrument, not marketing</p>
-        <h1>jev-curate benchmark: 23.9 rows/sec measured</h1>
-        <p class="lead">This page reports the numbers the repository actually measures. Run the same benchmark yourself with <code>cargo run --release --example bench_mock</code>. No network, no TypeSafe credits, nothing hidden.</p>
+        <h1>jev-curate benchmark: 23.97 rows/sec (~24.0 rows/sec) measured</h1>
+        <p class="lead">This page reports the numbers the repository actually measures (<code>bench/results/mock.json</code>). The mock harness is <strong>rate-limiter-clamped</strong> by <code>jev-curate</code>'s built-in <code>20 req/s</code> default limiter. Run it yourself with <code>cargo run --release --example bench_mock</code> or <code>bash bench/run_mock.sh</code>—no network, no TypeSafe credits.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/AkashPriyadarshii/jev-curate">Run it yourself</a>
           <a class="btn btn-ghost" href="index.html#quickstart">Back to quickstart</a>
@@ -124,10 +124,10 @@ Keywords: jev-curate benchmark, jev rows per second, TypeSafe Jev throughput, da
         <pre>jev-curate benchmark (mock server, no network)
 machine cores: 4
 rows: 120, concurrency 1 and 32
-sequential:    23.9 rows/sec (42 ms/row)
-concurrent 32: 23.9 rows/sec (42 ms/row)
-note: jev-curate's built-in limiter defaults to 20 req/sec
-      (TypeSafe current org default: 80 req/s, 100k tok/s)</pre>
+sequential:    23.98 rows/sec (~24.0 rows/sec)
+concurrent 32: 23.97 rows/sec (~24.0 rows/sec)
+note: rate-limiter-clamped by built-in 20 req/s default
+      (TypeSafe org quota default: 80 req/s, 100k tok/s)</pre>
       </div>
     </section>
 
@@ -136,43 +136,43 @@ note: jev-curate's built-in limiter defaults to 20 req/sec
       <p class="section-lead">The end to end pipeline, exactly as shipped: the token bucket rate limiter, the HTTP client, and one Jev evaluation per row against an in-process wiremock server. One hundred twenty rows, run twice, on release build.</p>
       <div class="table-wrap"><table class="bench-table" aria-label="Benchmark results">
         <thead>
-          <tr><th>Run</th><th>Rows</th><th>Concurrency</th><th>Rows/sec</th><th>ms/row</th></tr>
+          <tr><th>Run</th><th>Rows</th><th>Concurrency</th><th>Rows/sec</th><th>p50 latency</th></tr>
         </thead>
         <tbody>
-          <tr><td>Sequential</td><td>120</td><td>1</td><td>23.9</td><td>42</td></tr>
-          <tr><td>Concurrent</td><td>120</td><td>32</td><td>23.9</td><td>42</td></tr>
+          <tr><td>Sequential</td><td>120</td><td>1</td><td>23.98 (~24.0)</td><td>49.6 ms</td></tr>
+          <tr><td>Concurrent</td><td>120</td><td>32</td><td>23.97 (~24.0)</td><td>50.4 ms</td></tr>
         </tbody>
       </table></div>
-      <p class="section-lead">Sequential and concurrent land on the same number. That is the finding, not a rounding accident: throughput is bound by the rate limiter, not by CPU or IO.</p>
+      <p class="section-lead">Sequential and concurrent land on essentially the same number (<code>23.98</code> vs <code>23.97 rows/sec</code>, ~<code>24.0 rows/sec</code>). That is not a rounding accident: the mock harness is rate-limiter-clamped by the client's <code>20 req/s</code> default limiter, not bound by CPU or IO.</p>
     </section>
 
     <section class="presets">
       <h2>Why the ceiling is there</h2>
-      <p class="section-lead"><code>jev-curate</code> sends one fan-out request per row. In <code>v0.3.0-beta.1</code>, the client's built-in token bucket defaults to 20 tokens per second (TypeSafe's current org default is 80 req/s and 100,000 tok/s). One row per token means a client-side ceiling near 20 rows per second on a single worker, with short bursts above it. Measured: 23.9 rows/sec, matching a 20-token burst plus the steady refill.</p>
-      <p class="section-lead">Raising that ceiling is a batching problem, not a compute problem. Rows are independent, so the pipeline scales horizontally: at 23.9 rows/sec per node, the 1,500+ rows/sec project target is reachable with 63 worker nodes. The target did not misreport a single-node speed; this page exists so nobody has to guess which one is true.</p>
+      <p class="section-lead"><code>jev-curate</code> sends one fan-out request per row. The client's built-in token bucket defaults to <code>20 req/s</code> (1,200 req/min). One row per token means the single-worker mock harness is rate-limiter-clamped near <code>20 rows/sec</code>, with an initial 20-token burst over 120 rows yielding <code>23.97 rows/sec</code> (~<code>24.0 rows/sec</code>).</p>
+      <p class="section-lead">Because rows are independent, horizontal scaling is arithmetic—<strong>subject to TypeSafe org quota constraints</strong>. Under TypeSafe's default org quota of <code>80 req/s</code> and <code>100k tok/s</code>, a single org saturates at ~4 nodes (at 20 req/s each) or ~80–333 rows/sec depending on row token size. Reaching the <code>1,500+ rows/sec</code> cluster target (~63 nodes) requires raising org quotas above <code>80 req/s</code> and <code>100k tok/s</code> (for example via dedicated enterprise limits or multiple orgs).</p>
     </section>
 
     <section class="presets">
       <h2>The method, so it is reproducible</h2>
-      <p class="section-lead">The bench lives at <code>examples/bench_mock.rs</code> and runs with <code>cargo run --release --example bench_mock</code>. It boots a wiremock server, mounts one canned successful response at the systemone path, and runs 120 rows twice: once with concurrency 1 and once with concurrency 32. The client is the real <code>JevClient</code> with the shipped token bucket limiter and speculative fan-out. Rows are identical payloads, which removes sampling noise and also means the number measures the pipeline, not the dataset. Budget: 120 rows at about 42 ms each, so the whole run takes roughly ten seconds.</p>
-      <p class="section-lead">Hardware for this run: an Intel Core i3-1115G4, 2 cores 4 threads, 8 GB RAM, Windows 11, release build. A faster machine will not move the reported number much, because the limiter, not the CPU, is the pinch point. What the number does not claim: it is not a public-API throughput guarantee, it is not a Parquet IO benchmark, and it does not cover a mixed dataset. It is the honest ceiling of this pipeline against a zero-latency judge, and that is enough to separate the target from the measurement.</p>
+      <p class="section-lead">The bench lives at <code>examples/bench_mock.rs</code> (also invoked by <code>bash bench/run_mock.sh</code>, writing <code>bench/results/mock.json</code>). It boots a wiremock server, mounts one canned successful response at the systemone path, and runs 120 rows twice: once with concurrency 1 and once with concurrency 32. The client is the real <code>JevClient</code> with the shipped <code>20 req/s</code> token bucket limiter and speculative fan-out. Rows are identical payloads, which removes sampling noise and also means the number measures the rate-limiter-clamped mock harness, not a live dataset.</p>
+      <p class="section-lead">Hardware for this run: an Intel Core i3-1115G4, 2 cores 4 threads, 8 GB RAM, Windows 11, release build. A faster machine will not move the reported number much, because the <code>20 req/s</code> limiter—not the CPU—is the pinch point. What the number does not claim: it is not a public-API throughput guarantee, it is not a Parquet IO benchmark, and it does not bypass live org quotas.</p>
     </section>
 
     <section class="why">
-      <h2>Scaling, in round numbers</h2>
-      <p class="section-lead">Rows are independent, so the pipeline scales by worker count. The table is arithmetic on the measured 23.9 rows/sec per node, not a promise.</p>
+      <h2>Scaling, in round numbers (with org quota constraints)</h2>
+      <p class="section-lead">The table shows theoretical horizontal scaling from the <code>23.97</code> (~<code>24.0</code>) rows/sec mock baseline. In production against a live TypeSafe org, total throughput is capped by your org quota (default <code>80 req/s</code>, <code>100k tok/s</code>) unless raised.</p>
       <div class="table-wrap"><table class="bench-table" aria-label="Scaling arithmetic">
         <thead>
-          <tr><th>Nodes</th><th>Expected rows/sec</th><th>Rough daily volume</th></tr>
+          <tr><th>Nodes</th><th>Expected rows/sec</th><th>Rough daily volume</th><th>Org quota requirement</th></tr>
         </thead>
         <tbody>
-          <tr><td>1</td><td>23.9</td><td>2.1M</td></tr>
-          <tr><td>4</td><td>96</td><td>8.3M</td></tr>
-          <tr><td>16</td><td>382</td><td>33.0M</td></tr>
-          <tr><td>63</td><td>1,506</td><td>130M</td></tr>
+          <tr><td>1</td><td>24.0</td><td>2.1M</td><td>Within default 80 req/s, 100k tok/s</td></tr>
+          <tr><td>4</td><td>96</td><td>8.3M</td><td>Hits 80 req/s default org cap (and 100k tok/s if &gt;~1,040 tok/row)</td></tr>
+          <tr><td>16</td><td>384</td><td>33.2M</td><td>Requires raised org quota (&gt;320 req/s, &gt;100k tok/s)</td></tr>
+          <tr><td>63</td><td>1,512</td><td>130M</td><td>Requires enterprise/multi-org quota (&gt;1,260 req/s)</td></tr>
         </tbody>
       </table></div>
-      <p class="section-lead">1,500+ rows/sec on 63 nodes is a cluster target and this page says so. When a single node in a real deployment lands a different number, the right move is to publish that number next to this one, not to adjust the table.</p>
+      <p class="section-lead"><code>1,500+ rows/sec</code> on 63 nodes is an architectural horizontal-scaling target assuming raised or sharded org quotas, not a single-org default guarantee. Under default org limits (<code>80 req/s</code>, <code>100k tok/s</code>), multi-node runs above 4 workers will trigger HTTP 429 backoff.</p>
     </section>
 
     <section class="cta">

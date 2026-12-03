@@ -1,7 +1,7 @@
 use jev_curate::client::JevClient;
-use jev_curate::filter::CurateFilter;
+use jev_curate::filter::{CurateFilter, RowOutcome};
 use jev_curate::presets::PresetConfig;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 #[tokio::test]
@@ -27,7 +27,8 @@ async fn test_offline_curate_pipeline_with_mock_server() {
         .await;
 
     let client = JevClient::new("mock-test-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -65,7 +66,8 @@ async fn test_noul_rejection_ceiling_exceeded() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -105,7 +107,8 @@ async fn test_score_below_minimum_rejected() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -145,7 +148,8 @@ async fn test_low_confidence_rejected() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -166,8 +170,9 @@ async fn test_low_confidence_rejected() {
 #[tokio::test]
 async fn test_host_sanity_rejects_without_network_call() {
     // Unreachable endpoint; if network is hit, it will fail connection
-    let client =
-        JevClient::new("mock-key".to_string()).with_endpoint("http://127.0.0.1:9".to_string());
+    let client = JevClient::new("mock-key".to_string())
+        .with_endpoint("http://127.0.0.1:9".to_string())
+        .expect("valid loopback endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -212,7 +217,8 @@ async fn test_missing_answer_fails_closed() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
 
@@ -252,7 +258,8 @@ async fn test_anti_sycophancy_preset_rejections() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::anti_sycophancy());
 
@@ -291,7 +298,8 @@ async fn test_code_correctness_preset_rejections() {
         .await;
 
     let client = JevClient::new("mock-key".to_string())
-        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()));
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("valid mock endpoint");
 
     let filter = CurateFilter::new(client, PresetConfig::code_correctness());
 
@@ -313,4 +321,135 @@ async fn test_code_correctness_preset_rejections() {
             .iter()
             .any(|r| r.contains("code_quality"))
     );
+}
+
+#[tokio::test]
+async fn test_with_endpoint_validation_and_auth_gating() {
+    // Non-loopback plain http:// must be rejected with Err, never panic.
+    let err = JevClient::new("secret-key".to_string())
+        .with_endpoint("http://api.example.com/v1/systemone".to_string())
+        .err()
+        .expect("non-loopback http:// must fail");
+    assert!(err.to_string().contains("Refusing non-HTTPS endpoint"));
+
+    // Unsupported schemes and missing hosts must fail cleanly.
+    assert!(
+        JevClient::new("secret-key".to_string())
+            .with_endpoint("ftp://localhost/v1/systemone".to_string())
+            .is_err()
+    );
+    assert!(
+        JevClient::new("secret-key".to_string())
+            .with_endpoint("https://".to_string())
+            .is_err()
+    );
+    assert!(
+        JevClient::new("secret-key".to_string())
+            .with_endpoint("not a url".to_string())
+            .is_err()
+    );
+
+    // Custom https:// suppresses Authorization: Bearer by default unless opted in.
+    let custom = JevClient::new("secret-key".to_string())
+        .with_endpoint("https://proxy.example.com/v1/systemone".to_string())
+        .expect("custom https endpoint is valid");
+    assert!(!custom.sends_auth());
+    let custom_authed = custom.with_allow_custom_endpoint_auth(true);
+    assert!(custom_authed.sends_auth());
+
+    // Loopback mock receives Authorization header.
+    let mock_server = MockServer::start().await;
+    let passing_response = serde_json::json!({
+        "answers": {
+            "has_circular_reasoning": { "noul": 0.05 },
+            "reasoning_depth": { "score": 4.8, "confidence": 0.95 }
+        }
+    });
+    Mock::given(method("POST"))
+        .and(path("/v1/systemone"))
+        .and(header("authorization", "Bearer loop-key"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&passing_response))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let loopback_client = JevClient::new("loop-key".to_string())
+        .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+        .expect("loopback http mock must be accepted");
+    assert!(loopback_client.sends_auth());
+
+    let filter = CurateFilter::new(loopback_client, PresetConfig::reasoning_math());
+    let verdict = filter
+        .evaluate_record("Let x = 2 and y = 3, so x + y = 5 by addition.")
+        .await
+        .expect("evaluation should succeed");
+    assert!(verdict.passed);
+}
+
+#[tokio::test]
+async fn test_fatal_401_and_422_surface_fatal_without_retry() {
+    for status in [401u16, 422u16] {
+        let mock_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/systemone"))
+            .respond_with(ResponseTemplate::new(status).set_body_string("fatal failure"))
+            .expect(1)
+            .mount(&mock_server)
+            .await;
+
+        let client = JevClient::new("mock-key".to_string())
+            .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+            .expect("valid mock endpoint")
+            .with_rate_limits(0.0, None);
+
+        let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
+        let verdict = filter
+            .evaluate_record("Valid mathematical statement with sufficient characters.")
+            .await
+            .expect("CurateFilter wraps API error into CurateVerdict");
+
+        assert!(!verdict.passed);
+        assert_eq!(verdict.outcome, RowOutcome::Error);
+        assert!(
+            verdict.is_fatal_error,
+            "HTTP {} must mark verdict.is_fatal_error=true",
+            status
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_transient_429_and_503_retry_three_times_and_stay_non_fatal() {
+    for status in [429u16, 503u16] {
+        let mock_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/systemone"))
+            .respond_with(
+                ResponseTemplate::new(status)
+                    .insert_header("retry-after-ms", "1")
+                    .set_body_string("transient failure"),
+            )
+            .expect(3)
+            .mount(&mock_server)
+            .await;
+
+        let client = JevClient::new("mock-key".to_string())
+            .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+            .expect("valid mock endpoint")
+            .with_rate_limits(0.0, None);
+
+        let filter = CurateFilter::new(client, PresetConfig::reasoning_math());
+        let verdict = filter
+            .evaluate_record("Valid mathematical statement with sufficient characters.")
+            .await
+            .expect("CurateFilter wraps API error into CurateVerdict");
+
+        assert!(!verdict.passed);
+        assert_eq!(verdict.outcome, RowOutcome::Error);
+        assert!(
+            !verdict.is_fatal_error,
+            "HTTP {} must remain non-fatal after exhausting retries",
+            status
+        );
+    }
 }

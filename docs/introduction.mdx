@@ -13,7 +13,7 @@ description: High-throughput synthetic and pretraining dataset sifter in Rust an
 
 1. **Stream and pre-filter locally.** `jev-curate` reads rows in bounded batches, runs sanity pruning on empty or malformed records, and executes `secret_scan` on your machine before any network call.
 2. **Evaluate with Jev in one round trip.** Each surviving row goes to TypeSafe AI's Jev model (`jev-latest`) in a single HTTP request using speculative parallel fan-out. You get calibrated `Noul` probabilities, `0-4` `Score` rubrics, and `Choice` classifications.
-3. **Write separated artifacts.** Clean rows go to `clean.jsonl` (or `clean.parquet` with `--format parquet`), failed rows go to `rejected.jsonl` with reasons, and transport failures go to `errors.jsonl` so your counts stay exact.
+3. **Write five separated artifacts.** Clean rows go to `clean.jsonl` (or `clean.part-*.parquet` / `clean.parquet` with `--format parquet`), failed rows go to `rejected.jsonl` with reasons, transport failures go to `errors.jsonl`, per-row evaluation details go to `audit.jsonl`, and run summary metadata goes to `manifest.json`.
 
 ## Supported platforms and formats
 

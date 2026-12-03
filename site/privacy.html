@@ -116,7 +116,7 @@ Keywords: jev-curate privacy, dataset sifter privacy, Jev endpoint data, no anal
       <div class="hero-copy">
         <p class="eyebrow">Short on purpose</p>
         <h1>Privacy</h1>
-        <p class="lead">This website uses privacy-friendly, cookieless Vercel Web Analytics to measure aggregate pageviews without storing personal data or tracking across sites. It is static files served from Vercel with a GitHub Pages mirror. The only private data involved is what you choose to send to the Jev endpoint when you run the CLI yourself.</p>
+        <p class="lead">This website uses cookieless Vercel Web Analytics and a cookieless Scarf pageview pixel (<code>static.scarf.sh</code>) to measure aggregate traffic without storing personal data or tracking across sites. It is static files served from Vercel with a GitHub Pages mirror. The only private data involved is what you choose to send to the Jev endpoint when you run the CLI yourself.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#cli">What the CLI sends</a>
           <a class="btn btn-ghost" href="https://github.com/AkashPriyadarshii/jev-curate">The repository</a>
@@ -124,22 +124,22 @@ Keywords: jev-curate privacy, dataset sifter privacy, Jev endpoint data, no anal
       </div>
       <div class="terminal" role="region" aria-label="Privacy summary">
         <div class="terminal-bar"><span class="t-dot"></span><span>privacy --audit</span></div>
-        <pre>{ "site": "cookieless aggregate metrics",
+        <pre>{ "site": "cookieless Vercel + Scarf aggregate metrics",
   "cli": "rows sent only to api.typesafe.ai",
   "scope": "per request, fan-out batches",
-  "storage": "clean.jsonl / rejected.jsonl, local" }</pre>
+  "storage": "clean / rejected / errors / audit / manifest, local" }</pre>
       </div>
     </section>
 
     <section class="why" id="cli">
       <h2>Website</h2>
-      <p class="section-lead">Static pages plus two scripts: the menu and copy helper, and Vercel Web Analytics, which counts aggregate pageviews without cookies or cross-site tracking. No personal data is stored. The only third party is the hosting provider's standard serving logs.</p>
+      <p class="section-lead">Static pages include the menu and copy helper (<code>script.js</code>), Vercel Web Analytics, and a 1x1 Scarf analytics pixel (<code>static.scarf.sh</code>, configured with <code>referrerpolicy="no-referrer-when-downgrade"</code>) on documentation/site pages and the repository README. Both count aggregate pageviews without cookies, persistent user IDs, or cross-site tracking, and respect standard browser tracking protections and <code>DO_NOT_TRACK</code>. No personal data is stored; the only third-party logs are the hosting provider's standard serving logs.</p>
     </section>
 
     <section class="presets">
       <h2>Running the CLI</h2>
-      <p class="section-lead">The CLI sends each row to the TypeSafe endpoint as request state, wrapped in fan-out batches. What leaves your machine is the row content plus the preset's questions. The answers come back as typed verdicts; accepted rows land in clean.jsonl and rejected ones in rejected.jsonl, both written locally. Pre-filtering drops blank and padding lines before anything is sent.</p>
-      <p class="section-lead">API keys are read from the TYPESAFE_API_KEY environment variable or the CLI argument, sent as the bearer token to the endpoint, and never logged by the tool. The dry run mode performs the whole pipeline against a local mock server and sends nothing to the network.</p>
+      <p class="section-lead">The CLI sends each surviving row to the TypeSafe endpoint as structured state (<code>{"text": "..."}</code>), wrapped in fan-out batches. What leaves your machine is the row text plus the preset's questions. The answers come back as typed verdicts, and five output files are written locally: <code>clean.jsonl</code> (or <code>clean.part-*.parquet</code> / <code>clean.parquet</code> with <code>--format parquet</code>), <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code>, and <code>manifest.json</code>. Host-side <code>pre_filter_sanity</code> and <code>secret_scan</code> drop blank, padding, or secret-bearing rows locally before anything is sent.</p>
+      <p class="section-lead">API keys are read solely from the <code>TYPESAFE_API_KEY</code> environment variable (there is no <code>--api-key</code> CLI flag), sent as the bearer token to the endpoint, and never logged by the tool. In <code>--dry-run</code> mode, the tool runs only host-side <code>secret_scan</code> and <code>pre_filter_sanity</code> checks locally with zero network calls and no <code>TYPESAFE_API_KEY</code> required.</p>
     </section>
 
     <section class="presets">

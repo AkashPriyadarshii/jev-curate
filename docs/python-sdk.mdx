@@ -31,14 +31,14 @@ If `preset` does not match a built-in preset or a valid rubric file, `PyJevCurat
 
 ## Filter a single string with `filter_text`
 
-`filter_text(text)` runs host-side sanity checks, secret scanning, and the Jev API evaluation for one string.
+`filter_text(text)` runs host-side sanity checks, secret scanning, and the Jev API evaluation for one string, returning a `CurateVerdict` `dict`.
 
 ```python
 result = curator.filter_text("Step 1: Let x = 2. Therefore x + 3 = 5.")
 print(result)
 ```
 
-`filter_text` returns a `dict` with four keys:
+`filter_text` returns a `CurateVerdict` `dict` with four keys:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
@@ -47,9 +47,11 @@ print(result)
 | `scores` | `dict[str, float]` | Score values returned for `score` questions |
 | `nouls` | `dict[str, float]` | True-class probabilities returned for `noul` questions |
 
+`filter_text` raises `RuntimeError` only on runtime/fatal errors. On row-level evaluation errors (host sanity failure, `secret_scan` match, missing answers/confidence, or Jev evaluation/API failure), `filter_text` returns a `CurateVerdict` `dict` with `passed=False` and the reason recorded in `rejection_reasons`.
+
 ## Filter a dataset file with `filter_file`
 
-`filter_file(input, out="./curated", dry_run=False)` streams a JSONL or Parquet file, evaluates each row, and writes clean, rejected, and errored records to `out`.
+`filter_file(input, out="./curated", dry_run=False)` uses bounded streaming to read a `.jsonl` or `.parquet` file incrementally without accumulating output in memory, evaluates each row, and writes `clean.jsonl`, `rejected.jsonl`, and `errors.jsonl` to `out`.
 
 ```python
 summary = curator.filter_file(
@@ -60,19 +62,19 @@ summary = curator.filter_file(
 print(summary)
 ```
 
-Set `dry_run=True` to run secret scanning and host-side sanity checks without calling the TypeSafe API.
+Set `dry_run=True` to run host-side `secret_scan` and `pre_filter_sanity` checks locally with zero network calls.
 
 `filter_file` returns a `dict` with row counts:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `passed` | `int` | Rows written to clean output |
-| `rejected` | `int` | Rows rejected by sanity checks, secret scan, or rubric gates |
-| `errors` | `int` | Rows where Jev evaluation failed |
+| `passed` | `int` | Rows written to `clean.jsonl` |
+| `rejected` | `int` | Rows rejected by sanity checks, secret scan, or rubric gates (`rejected.jsonl`) |
+| `errors` | `int` | Rows where Jev evaluation failed (`errors.jsonl`) |
 | `total` | `int` | Total rows read from `input` |
 
 ## Error handling
 
 - Invalid `preset` values raise `ValueError` during `PyJevCurator(...)` initialization.
-- Network failures, I/O errors, and dataset parsing failures raise `RuntimeError` from `filter_text` and `filter_file`.
-- In `filter_file`, per-row Jev evaluation failures are caught, counted under `errors`, and written to the error output stream rather than aborting the batch.
+- `filter_text` raises `RuntimeError` only on runtime/fatal errors; row-level evaluation errors (including Jev API/transport failures) return a `CurateVerdict` `dict` with `passed=False` and details in `rejection_reasons`.
+- `filter_file` raises `RuntimeError` on fatal I/O, dataset parsing, or runtime errors; per-row Jev evaluation failures are caught, counted under `errors`, and written to `errors.jsonl` rather than aborting the batch.

@@ -75,7 +75,7 @@ Keywords: jev-curate comparison, dataset judging vs chat, GPT judge alternative,
           "@type": "ListItem",
           "position": 1,
           "name": "jev-curate",
-          "description": "Rust streaming CLI (optional PyO3 bindings) using TypeSafe Jev System One typed verdicts (Choice, Score, Noul) via speculative fan-out; streams Parquet/JSONL to clean, rejected, and errors files without rewriting verbatim text; $0.042 / 1M input tokens (unmetered output) with 20 req/s token-bucket limiter and --dry-run."
+          "description": "Rust streaming CLI (optional PyO3 bindings) using TypeSafe Jev System One typed verdicts (Choice, Score, Noul) via speculative fan-out; streams Parquet/JSONL to clean, rejected, errors, audit.jsonl, and manifest.json files without rewriting verbatim text; $0.042 / 1M input tokens (unmetered output) with 20 req/s token-bucket limiter and --dry-run."
         },
         {
           "@type": "ListItem",
@@ -206,7 +206,7 @@ curate:  {"has_circular_reasoning": noul 0.05,
           </tr>
           <tr>
             <td>Output &amp; verbatim data</td>
-            <td>Streams Parquet/JSONL to <code>clean</code>, <code>rejected</code>, and <code>errors</code> without rewriting text</td>
+            <td>Streams Parquet/JSONL to <code>clean</code>, <code>rejected</code>, <code>errors</code>, <code>audit.jsonl</code>, and <code>manifest.json</code> without rewriting text</td>
             <td>Sharded Parquet/JSONL partitions with filtered or redacted records</td>
             <td>Parquet/JSONL shards via <code>fsspec</code> (local, S3, HF Hub)</td>
             <td>Custom script outputs; requires hand-rolled retry and schema parsing</td>
@@ -240,7 +240,7 @@ curate:  {"has_circular_reasoning": noul 0.05,
           <tr><td>Verdict form</td><td>Free text you re-parse</td><td>Choice, Score or Noul typed answer</td></tr>
           <tr><td>Row coverage</td><td>What you have patience for</td><td>Every row, streaming</td></tr>
           <tr><td>Verbatim data</td><td>Copied, pasted, often rewritten</td><td>Passed as state, never rewritten</td></tr>
-          <tr><td>Output</td><td>Chat log</td><td>clean.jsonl and rejected.jsonl</td></tr>
+          <tr><td>Output</td><td>Chat log</td><td>clean.jsonl / Parquet, rejected.jsonl, errors.jsonl, audit.jsonl, manifest.json</td></tr>
           <tr><td>Cost shape</td><td>Prose billed per token</td><td>$0.042 / 1M input tokens, output unmetered</td></tr>
           <tr><td>Repeats</td><td>Same prompt retyped per row</td><td>Preset rubrics, same questions each row</td></tr>
           <tr><td>Check before spending</td><td>None</td><td>--dry-run reports keep and reject counts</td></tr>

@@ -35,21 +35,42 @@ Every `jev-curate filter` run writes five artifacts to `--out` (default `./curat
 
 | Artifact | Purpose |
 | :--- | :--- |
-| `clean.jsonl` | Rows that passed host pre-filters and Jev rubric thresholds (or `clean.parquet` when `--format parquet` is set). |
-| `rejected.jsonl` | Rows that failed sanity pruning, `secret_scan`, or Jev rubric thresholds, with rejection reasons. |
+| `clean.jsonl` | Rows that passed host pre-filters and Jev rubric thresholds (or `clean.part-*.parquet` / `clean.parquet` when `--format parquet` is set). |
+| `rejected.jsonl` | Rows that failed sanity pruning (`pre_filter_sanity`), `secret_scan`, or Jev rubric thresholds, with rejection reasons. |
 | `errors.jsonl` | Rows that hit transport or API errors after retries, kept separate so clean and rejected counts stay exact. |
-| `audit.jsonl` | Per-row evaluation audit log recording verdicts, scores, and `Noul` probabilities. |
-| `manifest.json` | Run summary containing input metadata, preset, model, counts, and configuration. |
+| `audit.jsonl` | Per-row evaluation audit log recording `row_id`, `row_number`, `decision`, `rejection_reasons`, `scores`, `nouls`, `choices`, `probabilities`, `input_tokens`, `output_tokens`, `truncated`, and `model`. |
+| `manifest.json` | Run summary containing input metadata, preset, model, counts, token usage, and estimated cost. |
+
+### `audit.jsonl` schema
+
+Each line in `audit.jsonl` is a JSON object with:
+
+- `row_id`: SHA-256 hex digest of the raw input row.
+- `row_number`: 1-based output sequence number.
+- `decision`: `"keep"`, `"reject"`, or `"error"`.
+- `rejection_reasons`: Array of strings explaining rejections or row-level errors (empty when kept).
+- `scores`: Map of `Score` question name to numeric score.
+- `nouls`: Map of `Noul` question name to `[0.0, 1.0]` probability.
+- `choices`: Map of `Choice` question name to selected option label.
+- `probabilities`: Map of `Choice` question name to per-option probability distributions (when returned by Jev).
+- `input_tokens`: Input tokens billed for the row (`0` on host pre-filter drops or `--dry-run`).
+- `output_tokens`: Output tokens reported for the row (`0` on host pre-filter drops or `--dry-run`).
+- `truncated`: Boolean indicating whether the row text was truncated at the `32k-char` ceiling.
+- `model`: Effective Jev model identifier used for the run.
 
 ## Rate limits and input ceiling
 
-- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` in `v0.3.0-beta.1` with automatic `429` backoff.
+- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` with automatic `429` backoff (TypeSafe's org quota default is `80 req/sec` and `100,000 tok/sec`).
 - **Input ceiling:** Text payloads are subject to a `32k-char` ceiling per row.
 
 ## Exit codes
 
-- `0`: Run completed.
-- Non-zero: Invalid arguments, missing `TYPESAFE_API_KEY` (when neither `--dry-run` nor `--endpoint` is set), missing input file, or incompatible `--format parquet` / `--stdout` combination.
+| Code | Meaning |
+| :--- | :--- |
+| `0` | Success (all rows processed with zero row-level errors). |
+| `1` | Fatal CLI, auth, validation, or I/O error (missing `TYPESAFE_API_KEY` without `--dry-run`/`--endpoint`, invalid preset, missing input, or incompatible `--format parquet` / `--stdout` flags). |
+| `2` | Completed with one or more row-level failures recorded in `errors.jsonl`. |
+| `130` | Interrupted by Ctrl+C (partial progress flushed to output files). |
 
 ## Troubleshooting
 

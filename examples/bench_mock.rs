@@ -4,10 +4,13 @@
 //! against wiremock. No network, no TypeSafe credits.
 //!
 //! Run: cargo run --release --example bench_mock
+//! Uncapped: cargo run --release --example bench_mock -- --uncapped
+//! Custom RPS: cargo run --release --example bench_mock -- --rps 500
 //! JSON: cargo run --release --example bench_mock -- --json > bench/results/mock.json
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use anyhow::{Context, Result};
 use jev_curate::client::JevClient;
 use jev_curate::filter::CurateFilter;
 use jev_curate::presets::PresetConfig;
@@ -87,8 +90,50 @@ fn percentile(sorted_ms: &[f64], p: f64) -> f64 {
     sorted_ms[rank.clamp(1, sorted_ms.len()) - 1]
 }
 
+struct BenchArgs {
+    json_mode: bool,
+    rps_override: Option<f64>,
+}
+
+fn parse_args() -> Result<BenchArgs> {
+    let mut json_mode = false;
+    let mut rps_override: Option<f64> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--json" {
+            json_mode = true;
+        } else if arg == "--uncapped" {
+            rps_override = Some(0.0);
+        } else if arg == "--rps" {
+            let val = args
+                .next()
+                .context("--rps requires a numeric value (e.g. --rps 0)")?;
+            let parsed: f64 = val
+                .parse()
+                .with_context(|| format!("Invalid --rps value '{}'", val))?;
+            if !parsed.is_finite() || parsed < 0.0 {
+                anyhow::bail!("--rps must be >= 0.0 (got {})", parsed);
+            }
+            rps_override = Some(parsed);
+        } else if let Some(val) = arg.strip_prefix("--rps=") {
+            let parsed: f64 = val
+                .parse()
+                .with_context(|| format!("Invalid --rps value '{}'", val))?;
+            if !parsed.is_finite() || parsed < 0.0 {
+                anyhow::bail!("--rps must be >= 0.0 (got {})", parsed);
+            }
+            rps_override = Some(parsed);
+        }
+    }
+    Ok(BenchArgs {
+        json_mode,
+        rps_override,
+    })
+}
+
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<()> {
+    let bench_args = parse_args()?;
     let mock_server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/systemone"))
@@ -96,13 +141,17 @@ async fn main() {
         .mount(&mock_server)
         .await;
 
-    let make_client = || {
-        JevClient::new("bench-key".to_string())
-            .with_endpoint(format!("{}/v1/systemone", mock_server.uri()))
+    let endpoint = format!("{}/v1/systemone", mock_server.uri());
+    let make_client = || -> Result<JevClient> {
+        let mut client = JevClient::new("bench-key".to_string()).with_endpoint(endpoint.clone())?;
+        if let Some(rps) = bench_args.rps_override {
+            client = client.with_rate_limits(rps, None);
+        }
+        Ok(client)
     };
 
-    let (seq_elapsed, seq_samples) = run_batch(make_client(), 1).await;
-    let (par_elapsed, par_samples) = run_batch(make_client(), CONCURRENCY).await;
+    let (seq_elapsed, seq_samples) = run_batch(make_client()?, 1).await;
+    let (par_elapsed, par_samples) = run_batch(make_client()?, CONCURRENCY).await;
 
     let rate = |d: Duration| ROWS as f64 / d.as_secs_f64();
 
@@ -119,8 +168,15 @@ async fn main() {
     let (seq_p50, seq_p95, seq_err, seq_pass) = summarize(&seq_samples);
     let (par_p50, par_p95, par_err, par_pass) = summarize(&par_samples);
 
-    let json_mode = std::env::args().any(|a| a == "--json");
-    if !json_mode {
+    let rate_note = match bench_args.rps_override {
+        Some(0.0) => "client rate limiter uncapped (--rps 0 / --uncapped)".to_string(),
+        Some(r) => format!("client rate limiter configured to {r} req/sec"),
+        None => {
+            "client rate limiter defaults to 20 req/sec (TypeSafe 1,200 req/min policy)".to_string()
+        }
+    };
+
+    if !bench_args.json_mode {
         let cores = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(0);
@@ -145,12 +201,10 @@ async fn main() {
             par_err,
             par_pass,
         );
-        println!(
-            "note: client rate limiter defaults to 20 req/sec (TypeSafe 1,200 req/min policy)"
-        );
+        println!("note: {rate_note}");
     }
 
-    if json_mode {
+    if bench_args.json_mode {
         let out = serde_json::json!({
             "tool": "jev-curate bench_mock",
             "mode": "local-mock",
@@ -174,8 +228,10 @@ async fn main() {
                 "rate_limits": 0,
                 "passed": par_pass,
             },
-            "note": "local mock: zero-latency judge. 1 req/row so requests_per_sec == rows_per_sec. rate_limits counts 429s from a live API; mock returns none.",
+            "note": format!("local mock: zero-latency judge. 1 req/row so requests_per_sec == rows_per_sec. {rate_note}. rate_limits counts 429s from a live API; mock returns none."),
         });
-        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+        println!("{}", serde_json::to_string_pretty(&out)?);
     }
+
+    Ok(())
 }

@@ -66,8 +66,8 @@ allowed_choices:
 
 Each question in `questions` specifies a `type` of `noul`, `score`, or `choice`:
 
-- **`noul`**: Returns a probability in `[0.0, 1.0]` for the true class. `reject_nouls` rejects the row when the probability is greater than or equal to the configured threshold.
+- **`noul`**: Returns a calibrated probability in `[0.0, 1.0]` for the true class. `reject_nouls` rejects the row when the probability is greater than or equal to the configured threshold. `Noul` answers skip `min_confidence` because their `[0.0, 1.0]` probability already encodes certainty directly (the Jev API does not emit a separate `confidence` field for `Noul` answers).
 - **`score`**: Returns a numeric score against the rubric criteria. `min_scores` rejects the row when the score is below the configured minimum.
 - **`choice`**: Returns a categorical label. `allowed_choices` restricts accepted values to the listed strings; an empty list allows any choice.
 
-Every question also returns an answer confidence. `jev-curate` fails closed: if any answer or confidence is missing, or if confidence falls below `min_confidence`, the row is rejected.
+`Score` and `Choice` questions also return an answer `confidence`. `jev-curate` fails closed: if any required answer is missing, or if a `Score` or `Choice` answer is missing `confidence` or falls below `min_confidence`, the row is rejected (`Noul` skips `min_confidence`).

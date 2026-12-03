@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+### Added
+- Unified bounded-streaming `CuratePipeline` shared between CLI and `PyJevCurator.filter_file` (`O(concurrency)` memory, fixed worker pool, `tokio::sync::watch` cancellation).
+- GCRA/AIMD rate limiter (`--rps`, `--tps`) and circuit breaker (`401`/`402`/`403`/`400`/`422` fast-fail, `Result` endpoint validation, untrusted-endpoint auth guard).
+- Full 12-field `BufWriter` `audit.jsonl` (`scores`, `nouls`, `choices`, `probabilities`, `input_tokens`, `output_tokens`, `truncated`, `model`) and always-written `manifest.json`.
+- `--format parquet --resume` via `clean.part-*.parquet` + `parquet_row_hashes`, `StringViewArray` (`Utf8View`), `ProjectionMask`, `>=1,024`-row Zstd coalescing, and `arrow::json::LineDelimitedWriter` full-row JSONL output.
+- `--skip-errors` and `--allow-custom-endpoint-auth` flags, `clap` env bindings, and exit codes `0`/`1`/`2`/`130`.
+
+### Fixed
+- `--column` selector now wired through all Parquet readers (with explicit error on missing columns and explicit `NULL` row handling).
+- Unicode character-based `pre_filter_sanity` (Hindi/CJK/Arabic/math), `policy == "any"` gate counting, `PresetConfig::validate`, and hardened `secret_scan` (`ts_`, `hf_`, `github_pat_`, `glpat-`, `AKIA[0-9A-Z]{16}`, PEM).
+- Remote `hf://`/`https://` byte-buffered UTF-8 line framing (`ByteLineFramer`).
+- `tests/test_python.py`, CI (`msrv`, `python`, `security-audit`), and `README.md`/`AGENTS.md`/`docs/*`/`site/*` parity.
+
 ## [0.3.0-beta.1] - 2026-11-26
 ### Added
 - `--format parquet` output support (opt-in, preserves input Arrow schema).

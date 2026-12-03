@@ -97,7 +97,7 @@ Keywords: what is jev, what is jev ai, who is jev, TypeSafe Jev System One, Jev 
           "name": "How does Jev relate to jev-curate?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "jev-curate is an open source Rust sifter that sends each dataset row to Jev as structured state, reads the typed verdict back (Choice, Score, Noul), and routes the row to clean.jsonl or rejected.jsonl."
+            "text": "jev-curate is an open source Rust sifter that sends each dataset row to Jev as structured state, reads the typed verdict back (Choice, Score, Noul), and writes clean, rejected, errors, audit.jsonl, and manifest.json outputs."
           }
         }
       ]
@@ -153,14 +153,24 @@ Keywords: what is jev, what is jev ai, who is jev, TypeSafe Jev System One, Jev 
       </div>
       <div class="terminal" role="region" aria-label="A Jev request and typed response">
         <div class="terminal-bar"><span class="t-dot"></span><span>POST /v1/systemone - model jev-latest</span></div>
-        <pre>{ "state": "let f(x) = x^2 ...",
-  "questions": [
-    "Does this chain of thought entail the answer?",
-    "Rate reasoning depth." ] }
+        <pre>{
+  "model": "jev-latest",
+  "state": { "text": "let f(x) = x^2 ..." },
+  "questions": {
+    "has_circular_reasoning": {
+      "type": "noul",
+      "instructions": "Does this contain circular reasoning?"
+    },
+    "reasoning_depth": {
+      "type": "score",
+      "instructions": "Rate the mathematical and logical rigor."
+    }
+  }
+}
 
 answers:
-  noul 0.05   (circular reasoning)
-  score 3.8   (reasoning depth, conf 0.95)</pre>
+  has_circular_reasoning -> noul 0.05
+  reasoning_depth        -> score 3.8 (conf 0.95)</pre>
       </div>
     </section>
 
@@ -183,7 +193,7 @@ answers:
     <section class="presets">
       <h2>Built for batch, priced for batch</h2>
       <p class="section-lead">The model profile makes the batch economics clear. Input costs $0.042 / 1M input tokens, output is unmetered, and TypeSafe's current org default is 80 requests/sec and 100,000 tokens/sec. TypeSafe's own workflow benchmarks claim 193.6x faster and 444.6x cheaper than chat-style judging on System One tasks. That is why jev-curate can afford to evaluate every row instead of a sample: the verdict costs $0.042 / 1M input tokens.</p>
-      <p class="section-lead">The client respects those limits with a token bucket. Measured locally against a wiremock server with the 20 req/s limiter, one node sustains 23.9 rows/sec; the <a href="benchmarks.html">benchmark page</a> explains the number and the arithmetic behind scaling it to the 1,500+ rows/sec cluster target on 63 nodes.</p>
+      <p class="section-lead">The client respects those limits with a token bucket. Measured locally against a wiremock server with the 20 req/s default limiter, one node sustains 23.97 rows/sec (~24.0 rows/sec); the <a href="benchmarks.html">benchmark page</a> explains why it is rate-limiter-clamped and how org quota constraints (80 req/s, 100k tok/s) bound multi-node scaling toward the 1,500+ rows/sec cluster target.</p>
       <p class="section-lead">Jev is TypeSafe AI's model for typed decisions, and jev-curate is one client for it. The <a href="glossary.html">glossary</a> defines every term, and the <a href="use-cases.html">use case</a> pages show the workflows.</p>
     </section>
 

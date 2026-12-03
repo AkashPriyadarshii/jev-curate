@@ -57,7 +57,7 @@
         "https://crates.io/crates/jev-curate",
         "https://www.producthunt.com/products/jev-curate"
       ],
-      "featureList": "23.9 rows/sec measured per node (local wiremock, 20 req/s limiter); 1,500+ rows/sec cluster target on 63 nodes; TypeSafe Jev evaluation; Parquet and JSONL I/O; presets: reasoning-math, anti-sycophancy, code-correctness; speculative fan-out batching; token bucket rate limiting"
+      "featureList": "23.97 rows/sec (~24.0 rows/sec) measured per node (local wiremock, rate-limiter-clamped at 20 req/s default); 1,500+ rows/sec cluster target (subject to org quota: 80 req/s, 100k tok/s); TypeSafe Jev evaluation; Parquet and JSONL I/O; 5 output artifacts (clean, rejected, errors, audit.jsonl, manifest.json); presets: reasoning-math, anti-sycophancy, code-correctness; speculative fan-out batching; token bucket rate limiting"
     },
     {
       "@type": "WebSite",
@@ -109,7 +109,7 @@
       "name": "How fast is dataset curation with jev-curate?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "jev-curate measures 23.9 rows/sec per node against a local wiremock with its 20 req/s token-bucket limiter, and has a 1,500+ rows/sec cluster target on 63 nodes using multi-threaded streaming with speculative fan-out batching."
+        "text": "jev-curate measures 23.97 rows/sec (~24.0 rows/sec) per node against a local wiremock, clamped by its 20 req/s default token-bucket limiter. Multi-node scaling toward the 1,500+ rows/sec cluster target (63 nodes) is subject to TypeSafe org quota constraints (80 req/s, 100k tok/s default)."
       }
     },
     {
@@ -167,7 +167,7 @@
       <div class="hero-copy">
         <a class="ph-launch-banner" href="https://www.producthunt.com/products/jev-curate?launch=jev-curate" target="_blank" rel="noopener noreferrer">Launching on Product Hunt · Dec 1 — Notify Me →</a>
         <h1>Filter LLM training data with typed verdicts</h1>
-        <p class="lead">Stream Parquet and JSONL through TypeSafe Jev in Rust. Keep rows that pass your rubric and write <code>clean</code>, <code>rejected</code>, and <code>errors</code> files.</p>
+        <p class="lead">Stream Parquet and JSONL through TypeSafe Jev in Rust. Keep rows that pass your rubric and write five deterministic output files: <code>clean</code>, <code>rejected</code>, <code>errors</code>, <code>audit.jsonl</code>, and <code>manifest.json</code>.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#sandbox">Try 10s sandbox</a>
           <a class="btn btn-ghost" href="#quickstart">Quickstart</a>
@@ -258,11 +258,11 @@ stats = curator.filter_file(<span class="tok-str">"corpus.parquet"</span>, out=<
 
     <section class="why" id="why">
       <h2>Why use jev-curate instead of chat-window LLM judges?</h2>
-      <p class="section-lead">Chat-window judges return unstructured prose that you have to parse and retry per row, whereas jev-curate streams Parquet and JSONL through typed Jev rubrics into three deterministic output files (<code>clean.jsonl</code>/<code>.parquet</code>, <code>rejected.jsonl</code>, <code>errors.jsonl</code>). Every row is evaluated with speculative fan-out in one request without rewriting verbatim text.</p>
+      <p class="section-lead">Chat-window judges return unstructured prose that you have to parse and retry per row, whereas jev-curate streams Parquet and JSONL through typed Jev rubrics into five deterministic output files (<code>clean.jsonl</code> or <code>clean.part-*.parquet</code>/<code>clean.parquet</code>, <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code>, and <code>manifest.json</code>). Every row is evaluated with speculative fan-out in one request without rewriting verbatim text.</p>
       <ul class="reason-list">
         <li><strong>Judgment by <a href="https://typesafe.ai">TypeSafe Jev</a>.</strong> Machine-native Choice, Score and Noul questions. One state per record, all questions fanned into one request.</li>
         <li><strong>No token waste.</strong> Blank and padding lines drop in Rust before the API. 8k token ceiling per row.</li>
-        <li><strong>Parquet in, JSONL out.</strong> Batch-decoded Parquet reader, buffered JSONL writer (clean/rejected/errors). JSONL too. No pandas step in the middle.</li>
+        <li><strong>Parquet in, five artifacts out.</strong> Batch-decoded Parquet/JSONL reader, buffered outputs (<code>clean</code>, <code>rejected</code>, <code>errors</code>, <code>audit.jsonl</code>, <code>manifest.json</code>). No pandas step in the middle.</li>
         <li><strong>Safety rails built in.</strong> Token bucket rate limiter with 429 backoff. Dry run verifies the pipeline without spending a credit.</li>
         <li><strong>Zero runtime dependencies.</strong> Tests run against an in-process mock server. Curate on a laptop with a Rust binary.</li>
       </ul>
@@ -290,14 +290,14 @@ stats = curator.filter_file(<span class="tok-str">"corpus.parquet"</span>, out=<
 
     <section class="quickstart" id="quickstart">
       <h2>How do you run jev-curate from CLI or Python?</h2>
-      <p class="section-lead">Install with <code>pip install --pre jev-curate</code> or <code>cargo install jev-curate --version 0.3.0-beta.1</code>, then run <code>jev-curate filter &lt;INPUT&gt;</code> to write <code>clean.jsonl</code>/<code>.parquet</code>, <code>rejected.jsonl</code>, and <code>errors.jsonl</code>. Use <code>--dry-run</code> first to verify keep and reject counts locally with no API key.</p>
+      <p class="section-lead">Install with <code>pip install --pre jev-curate</code> or <code>cargo install jev-curate --version 0.3.0-beta.1</code>, then run <code>jev-curate filter &lt;INPUT&gt;</code> to write <code>clean.jsonl</code> (or <code>clean.part-*.parquet</code> / <code>clean.parquet</code>), <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code>, and <code>manifest.json</code>. Use <code>--dry-run</code> first to verify keep and reject counts locally with no API key.</p>
       <div class="code-block">
         <button class="copy-btn" data-copy="pip install --pre jev-curate">copy install</button>
         <span id="copy-status" class="sr-only" aria-live="polite"></span>
         <pre><code>$ pip install --pre jev-curate  # or cargo install jev-curate --version 0.3.0-beta.1
 $ jev-curate filter corpus.parquet --preset anti-sycophancy --format parquet --resume --model jev-latest --out ./curated/</code></pre>
       </div>
-      <p class="section-lead">The binary writes 3 output files: <code>clean.jsonl</code>/<code>.parquet</code>, <code>rejected.jsonl</code>, and <code>errors.jsonl</code>. Run <code>--dry-run</code> first to see keep and reject counts before any row touches the API. Requires only a <code>TYPESAFE_API_KEY</code>.</p>
+      <p class="section-lead">The binary writes 5 output files: <code>clean.jsonl</code> (or <code>clean.part-*.parquet</code> / <code>clean.parquet</code> with <code>--format parquet</code>), <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code> (recording <code>row_id</code>, <code>row_number</code>, <code>decision</code>, <code>rejection_reasons</code>, <code>scores</code>, <code>nouls</code>, <code>choices</code>, <code>probabilities</code>, <code>input_tokens</code>, <code>output_tokens</code>, <code>truncated</code>, and <code>model</code>), and <code>manifest.json</code>. Exit codes: <code>0</code> success, <code>1</code> fatal CLI/auth/validation/IO error, <code>2</code> completed with row-level <code>errors.jsonl</code> failures, <code>130</code> Ctrl+C interrupt. Run <code>--dry-run</code> first to see keep and reject counts locally before any row touches the API.</p>
       <h3 class="steps-heading">Run it in six steps</h3>
       <ol class="steps">
         <li><span>Install</span> via <code>pip install --pre jev-curate</code> or <code>cargo install jev-curate --version 0.3.0-beta.1</code>.</li>
@@ -305,7 +305,7 @@ $ jev-curate filter corpus.parquet --preset anti-sycophancy --format parquet --r
         <li><span>Point</span> the CLI at a <code>.jsonl</code> or <code>.parquet</code> file with <code>jev-curate filter &lt;INPUT&gt;</code>.</li>
         <li><span>Pick</span> a preset with <code>-p</code>: reasoning-math, anti-sycophancy or code-correctness.</li>
         <li><span>Check</span> what would change with <code>--dry-run</code> before spending a token.</li>
-        <li><span>Run</span> for real and inspect <code>clean.jsonl</code>/<code>.parquet</code>, <code>rejected.jsonl</code>, and <code>errors.jsonl</code> in the output folder.</li>
+        <li><span>Run</span> for real and inspect <code>clean.jsonl</code> (or Parquet output), <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code>, and <code>manifest.json</code> in the output folder.</li>
       </ol>
       <div class="table-wrap"><table class="flag-table">
         <caption>CLI flags for jev-curate filter</caption>
@@ -319,18 +319,18 @@ $ jev-curate filter corpus.parquet --preset anti-sycophancy --format parquet --r
           <tr><td><code>--model</code></td><td>jev-latest</td><td>Jev model identifier</td></tr>
           <tr><td><code>--endpoint</code></td><td>TypeSafe API</td><td>custom HTTPS or localhost endpoint</td></tr>
           <tr><td><code>-c, --concurrency</code></td><td>32</td><td>parallel worker count</td></tr>
-          <tr><td><code>--dry-run</code></td><td>off</td><td>count before scoring; no key needed</td></tr>
+          <tr><td><code>--dry-run</code></td><td>off</td><td>host pre-filter only (secret_scan + sanity); zero API calls, no key needed</td></tr>
         </tbody>
       </table></div>
     </section>
 
     <section class="cost" id="cost">
       <h2>How fast and expensive is jev-curate?</h2>
-      <p class="section-lead">jev-curate measures 23.9 rows/sec per node on a local wiremock (20 req/s limiter), scales to a 1,500+ rows/sec project target on 63 nodes, and costs $0.042 / 1M input tokens with unmetered output. TypeSafe reports System One workflows 444x cheaper than chat-style judging.</p>
+      <p class="section-lead">jev-curate measures 23.97 rows/sec (~24.0 rows/sec) per node on a local wiremock harness, rate-limiter-clamped by its 20 req/s default. Multi-node scaling toward the 1,500+ rows/sec target (63 nodes) is constrained by TypeSafe org quotas (80 req/s, 100k tok/s default) unless raised; input costs $0.042 / 1M input tokens with unmetered output. TypeSafe reports System One workflows 444x cheaper than chat-style judging.</p>
       <div class="stat-row">
         <div class="stat">
-          <p class="stat-num">23.9</p>
-          <p class="stat-label">rows/sec per node (1,500+ on 63 nodes)</p>
+          <p class="stat-num">24.0</p>
+          <p class="stat-label">rows/sec per node (mock, 20 req/s clamped)</p>
         </div>
         <div class="stat">
           <p class="stat-num">$0.042</p>
@@ -357,13 +357,13 @@ $ jev-curate filter corpus.parquet --preset anti-sycophancy --format parquet --r
         <div class="bench-card bench-after">
           <p class="bench-eyebrow">jev-curate · Speculative fan-out</p>
           <dl class="bench-metrics">
-            <div><dt>Throughput</dt><dd><strong>23.9 rows/sec</strong> <span class="bench-note">(local wiremock, 20 req/s limiter · 1,500+ target on 63 nodes)</span></dd></div>
+            <div><dt>Throughput</dt><dd><strong>23.97 rows/sec</strong> <span class="bench-note">(mock harness, clamped at 20 req/s default · 1,500+ target requires org quota &gt; 80 req/s, 100k tok/s)</span></dd></div>
             <div><dt>Token cost</dt><dd><strong>$0.042 / 1M input</strong> <span class="bench-note">(444x TypeSafe System One · unmetered output)</span></dd></div>
-            <div><dt>Failure mode</dt><dd><strong>Typed verdicts</strong> <span class="bench-note">(Choice / Score / Noul · errors.jsonl)</span></dd></div>
+            <div><dt>Failure mode</dt><dd><strong>Typed verdicts</strong> <span class="bench-note">(Choice / Score / Noul · errors.jsonl &amp; audit.jsonl)</span></dd></div>
           </dl>
         </div>
       </div>
-      <p class="cost-src">Rates from the <a href="https://typesafe.ai">TypeSafe AI</a> model docs ($0.042 / 1M input tokens); 444x figure is TypeSafe's own <a href="https://typesafe.ai">System One benchmark</a>. 23.9 rows/sec is measured per node on local wiremock (20 req/s limiter); 1,500+ rows/sec is the 63-node cluster target, and benchmark runs live in the repo.</p>
+      <p class="cost-src">Rates from the <a href="https://typesafe.ai">TypeSafe AI</a> model docs ($0.042 / 1M input tokens); 444x figure is TypeSafe's own <a href="https://typesafe.ai">System One benchmark</a>. 23.97 rows/sec (~24.0 rows/sec) is measured per node on a local wiremock harness clamped by the 20 req/s client limiter; scaling to 1,500+ rows/sec across 63 nodes requires TypeSafe org quota headroom above the default 80 req/s and 100k tok/s limits.</p>
     </section>
 
     <section class="cta">

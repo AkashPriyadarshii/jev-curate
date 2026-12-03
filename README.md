@@ -2,7 +2,7 @@
 
 High-throughput synthetic & pretraining dataset sifter in Rust and Python, powered by TypeSafe AI's Jev model (`jev-latest`).
 
-**Stream, filter, and score millions of Parquet and JSONL rows without rewriting a single character.** Single-round-trip speculative fan-out per row, calibrated `Noul` / `Score` / `Choice` judgments, bounded streaming with `--resume`, and opt-in `--format parquet` output.
+**Stream, filter, and score millions of Parquet and JSONL rows without rewriting a single character.** Single-round-trip **speculative fan-out** per row (evaluating all rubric questions concurrently in one HTTP request), calibrated **`Noul`** (calibrated `[0.0, 1.0]` probability verdict) / `Score` / `Choice` judgments, bounded streaming with `--resume`, and opt-in `--format parquet` output.
 
 > Beta: `v0.3.0-beta.1` is experimental. Expect rough edges. Please contribute by opening an issue or PR.
 
@@ -15,10 +15,6 @@ High-throughput synthetic & pretraining dataset sifter in Rust and Python, power
 [![stars](https://img.shields.io/github/stars/AkashPriyadarshii/jev-curate?style=flat-square&label=stars)](https://github.com/AkashPriyadarshii/jev-curate/stargazers)
 [![Live Site](https://img.shields.io/badge/site-jev--curate.vercel.app-black?style=flat-square)](https://jev-curate.vercel.app)
 [![Docs](https://img.shields.io/badge/docs-jev--curate.vercel.app%2Fdocs-16A34A?style=flat-square)](https://jev-curate.vercel.app/docs)
-
-**Product Hunt:** [jev-curate Upcoming](https://www.producthunt.com/products/jev-curate?launch=jev-curate) (launches Dec 1, 12:01am PT)
-
-<a href="https://www.producthunt.com/products/jev-curate?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-jev-curate" target="_blank" rel="noopener noreferrer"><img alt="jev-curate - Sift 1B-row datasets 444x cheaper with Jev | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1272040&theme=light&t=1791323078281"></a>
 
 ---
 
@@ -64,28 +60,30 @@ maturin develop   # python feature auto-enabled via pyproject.toml
 from jev_curate import PyJevCurator
 
 curator = PyJevCurator(api_key="your-api-key", preset="reasoning-math")
-# Single row
+# Single row -> CurateVerdict dict (raises RuntimeError only on fatal runtime errors; row errors set passed=False)
 verdict = curator.filter_text("Let x=5... therefore...")  # -> {passed, rejection_reasons, scores, nouls}
-# Whole file -> ./curated/clean.jsonl + rejected.jsonl + errors.jsonl
-# Note: --format parquet, --resume, and --dry-run are CLI-only flags.
-stats = curator.filter_file("train.parquet", out="./curated")  # -> {passed, rejected, errors, total}
+# Whole file -> ./curated/clean.jsonl + rejected.jsonl + errors.jsonl (supports dry_run=True)
+# Note: --format parquet and --resume are CLI-only flags; Python filter_file supports dry_run=True.
+stats = curator.filter_file("train.parquet", out="./curated", dry_run=False)  # -> {passed, rejected, errors, total}
 ```
 
 ---
 
 ## Output in practice
 
-`jev-curate filter` streams input rows and writes three separated outputs in `--out` (default `./curated/`):
+`jev-curate filter` streams input rows and writes five separated outputs in `--out` (default `./curated/`):
 
-- `clean.jsonl` (or `clean.parquet` with `--format parquet`, preserving the input Arrow schema)
-- `rejected.jsonl`: rows that failed host sanity checks, `secret_scan`, or Jev rubric thresholds, with rejection reasons
+- `clean.jsonl` (or `clean.part-*.parquet` / `clean.parquet` with `--format parquet`, preserving the input Arrow schema)
+- `rejected.jsonl`: rows that failed host sanity checks (`pre_filter_sanity`), `secret_scan`, or Jev rubric thresholds, with rejection reasons
 - `errors.jsonl`: rows that hit transport/API errors after retries, kept separate so clean/rejected counts stay exact
+- `audit.jsonl`: per-row evaluation audit log recording `row_id`, `row_number`, `decision`, `rejection_reasons`, `scores`, `nouls`, `choices`, `probabilities`, `input_tokens`, `output_tokens`, `truncated`, and `model`
+- `manifest.json`: run summary metadata (`tool_version`, `model`, `preset`, `format`, `input`, row counts, `input_tokens`, and `estimated_cost_usd`)
 
 ---
 
 ## Capabilities
 
-- **Single-round-trip rubrics per row**: Evaluates all rubric questions concurrently in one HTTP request per row via Jev's speculative parallel fan-out. Receives calibrated probabilities (`Noul`), ordinal rubrics (`Score` on a `0–4` scale sent as an ordered list), and categorical choices (`Choice`).
+- **Single-round-trip rubrics per row (speculative fan-out)**: Evaluates all rubric questions for a row concurrently in one HTTP request instead of N sequential LLM calls. Receives calibrated **`Noul`** probabilities (a `[0.0, 1.0]` probability encoding certainty directly, so `Noul` skips `min_confidence`), ordinal **`Score`** rubrics (`0–4` scale sent as an ordered list), and categorical **`Choice`** answers.
 - **Pre-built & custom YAML presets**:
   - `reasoning-math`: `has_circular_reasoning` (`Noul`), `reasoning_depth` (`Score` 0–4, keep `>= 2.0`). Drops ungrounded math derivations and circular proofs.
   - `anti-sycophancy`: `is_sycophantic` (`Noul`), `has_ai_disclaimer` (`Noul`). Eliminates "As an AI...", ungrounded flattery, and conversational filler.
@@ -113,7 +111,7 @@ min_confidence: 0.5
 
 ### Architecture ("Why 444x cheaper?")
 
-- **Flow**: `Input → Host pre-filter (--dry-run) → Single-round-trip Jev fan-out → clean/rejected/errors`
+- **Flow**: `Input → Host pre-filter (--dry-run) → Single-round-trip Jev fan-out → clean/rejected/errors/audit/manifest`
 - **Zero-cost host pruning**: Empty/malformed rows and `secret_scan` hits are dropped locally before any API call.
 - **Single-round-trip fan-out**: All rubric questions per row are evaluated concurrently in one Jev request instead of N sequential LLM calls.
 - **Verbatim output**: Clean rows are streamed directly without rewriting, keeping token usage and latency minimal.
@@ -124,12 +122,12 @@ min_confidence: 0.5
 
 | Check | Result | Rerun |
 |---|---|---|
-| Test suite | 16 passing unit & integration tests (in-process mock server, 0 live credits) | `cargo test` |
+| Test suite | Passing unit & integration tests (in-process `wiremock` server, 0 live credits) | `cargo test` |
 | Linter | Clean under clippy | `cargo clippy --all-targets` |
-| Local mock benchmark | **23.9 rows/sec** single-node local mock (`bench/results/mock.json`) | `bash bench/run_mock.sh` |
-| Dry-run gate | Host pre-filtering only, zero API calls | `jev-curate filter <INPUT> --dry-run` |
+| Local mock benchmark | **23.97 rows/sec (~24.0 rows/sec)** single-node mock (`bench/results/mock.json`, rate-limiter-clamped at 20 req/s default) | `bash bench/run_mock.sh` |
+| Dry-run gate | Host pre-filtering only (`secret_scan` + `pre_filter_sanity`), zero API calls | `jev-curate filter <INPUT> --dry-run` |
 
-`jev-curate`'s built-in limiter defaults to 20 requests per second (`v0.3.0-beta.1`); TypeSafe's current org default is 80 req/s and 100,000 tok/s (planned for `v0.3.0`). Evaluation is fail-closed: missing answers or evaluation errors reject the record rather than passing it.
+`jev-curate`'s built-in limiter defaults to 20 requests per second; TypeSafe's org quota default is `80 req/s` and `100,000 tok/s`, which caps un-sharded multi-node scaling. Evaluation is fail-closed: missing answers or `Score`/`Choice` confidence below `min_confidence` reject the record rather than passing it (`Noul` skips `min_confidence` because its `[0.0, 1.0]` probability encodes certainty directly).
 
 ---
 
@@ -182,13 +180,20 @@ jev-curate filter train.parquet --endpoint http://127.0.0.1:8080 --out ./curated
 |---|:---:|---|
 | `<INPUT_PATH>` | *Required* | Path to input `.parquet` or `.jsonl` file. |
 | `-p, --preset` | `reasoning-math` | Pre-built rubric (`reasoning-math`, `anti-sycophancy`, `code-correctness`) or path to custom `.yaml`. |
-| `-o, --out` | `./curated/` | Destination folder for `clean.jsonl`, `rejected.jsonl`, and `errors.jsonl`. |
+| `-o, --out` | `./curated/` | Destination folder for `clean.jsonl` (or `clean.part-*.parquet`/`clean.parquet`), `rejected.jsonl`, `errors.jsonl`, `audit.jsonl`, and `manifest.json`. |
 | `-c, --concurrency` | `32` | Worker concurrency (adaptive token bucket prevents 429 rate limits). |
-| `--dry-run` | `false` | Host pre-filtering only, no API calls (no `TYPESAFE_API_KEY` needed). |
+| `--dry-run` | `false` | Host pre-filtering only (`secret_scan` + `pre_filter_sanity`), no API calls (no `TYPESAFE_API_KEY` needed). |
 | `--model` | `jev-latest` | Jev model (or `JEV_MODEL` env; pin `jev-1.13.0` for repro). |
 | `--format` | `jsonl` | Output format: `jsonl` or `parquet` (opt-in, preserves schema). |
 | `--resume` | `false` | Resume an interrupted curation run from existing output state. |
 | `--endpoint` | *None* | Custom API endpoint URL for offline mock testing (or set `TYPESAFE_ENDPOINT`). |
+
+### Exit codes
+
+- `0`: Success (all records processed with zero row-level errors).
+- `1`: Fatal CLI, auth, validation, or I/O error.
+- `2`: Completed with one or more row-level failures recorded in `errors.jsonl`.
+- `130`: Interrupted by Ctrl+C (partial progress flushed).
 
 ---
 
@@ -203,7 +208,7 @@ TypeSafe benchmarks System One workflows **444.6x cheaper and 193.6x faster** th
 
 ---
 
-## Architecture
+## Project Structure
 
 ```
 jev-curate/
@@ -219,7 +224,8 @@ jev-curate/
 │   └── presets.rs             # Pre-built post-training evaluation rubrics
 └── tests/
     ├── cli_test.rs            # CLI integration tests
-    └── mock_test.rs           # In-process mock tests via typesafe-rs-mock (100% offline)
+    ├── mock_test.rs           # In-process mock tests via wiremock (100% offline)
+    └── test_python.py         # Offline Python SDK smoke tests
 ```
 
 ---
@@ -232,8 +238,9 @@ cd jev-curate
 cargo test
 cargo clippy --all-targets
 
-# Python bindings (via maturin; no .py tests yet)
+# Python bindings (via maturin)
 maturin develop
+python -m unittest tests/test_python.py
 ```
 
 All tests run against an in-process mock server with zero live API credits in CI.

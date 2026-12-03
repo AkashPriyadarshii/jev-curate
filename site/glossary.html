@@ -149,7 +149,7 @@ Keywords: what is jev-curate, what is TypeSafe Jev, Jev System One, Choice Score
       <h2>Core terms</h2>
       <dl class="glossary-terms">
         <dt>jev-curate</dt>
-        <dd>An open source Rust binary that streams dataset rows from Parquet or JSONL, scores each row with Jev, and writes accepted and rejected rows to 5 output files (clean, rejected, errors.jsonl, audit.jsonl, manifest.json). Repo: <a href="https://github.com/AkashPriyadarshii/jev-curate">AkashPriyadarshii/jev-curate</a>.</dd>
+        <dd>An open source Rust binary that streams dataset rows from Parquet or JSONL, scores each row with Jev, and writes five output files (<code>clean.jsonl</code> or <code>clean.part-*.parquet</code>/<code>clean.parquet</code>, <code>rejected.jsonl</code>, <code>errors.jsonl</code>, <code>audit.jsonl</code>, and <code>manifest.json</code>). Repo: <a href="https://github.com/AkashPriyadarshii/jev-curate">AkashPriyadarshii/jev-curate</a>.</dd>
 
         <dt>TypeSafe Jev</dt>
         <dd>The System One decision model behind the tool, served at <code>https://api.typesafe.ai/v1/systemone</code>. "System One" means the model answers typed questions fast and cheaply rather than generating prose. Pricing: <code>$0.042 / 1M input tokens</code>, output unmetered, roughly 250k tokens per second.</dd>
@@ -178,8 +178,8 @@ Keywords: what is jev-curate, what is TypeSafe Jev, Jev System One, Choice Score
         <dt>Parquet / JSONL</dt>
         <dd>The two supported I/O formats. Parquet for columnar datasets, JSONL for line-oriented ones. Rows stream in and out; the binary does not load the dataset into memory.</dd>
 
-        <dt>clean.jsonl / rejected.jsonl</dt>
-        <dd>The two outputs in the output folder. Accepted rows land in <code>clean.jsonl</code>, rejected rows with their verdicts land in <code>rejected.jsonl</code>, so a human reviewer can audit every drop.</dd>
+        <dt>Five output artifacts</dt>
+        <dd>Every CLI run writes five files in <code>--out</code>: accepted rows in <code>clean.jsonl</code> (or <code>clean.part-*.parquet</code> / <code>clean.parquet</code> with <code>--format parquet</code>), dropped rows with reasons in <code>rejected.jsonl</code>, transport/API failures in <code>errors.jsonl</code>, per-row evaluation records in <code>audit.jsonl</code>, and run summary metadata in <code>manifest.json</code>.</dd>
       </dl>
     </section>
 

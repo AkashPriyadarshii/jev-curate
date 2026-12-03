@@ -2,11 +2,11 @@
 
 > High-throughput synthetic and pretraining dataset sifter powered by TypeSafe AI's Jev System One model (`jev-latest`).
 
-`jev-curate` streams `.parquet` and `.jsonl` datasets through host pre-filters (`secret_scan` and `pre_filter_sanity`) and typed Jev System One judgments (`Choice`, `Score`, `Noul`) via speculative fan-out batching. It never rewrites verbatim row text and writes `clean.jsonl` (or `clean.parquet`), `rejected.jsonl`, and `errors.jsonl`.
+`jev-curate` streams `.parquet` and `.jsonl` datasets through host pre-filters (`secret_scan` and `pre_filter_sanity`) and typed Jev System One judgments (`Choice`, `Score`, `Noul`) via speculative fan-out batching. It never rewrites verbatim row text and writes five output files: `clean.jsonl` (or `clean.part-*.parquet` / `clean.parquet`), `rejected.jsonl`, `errors.jsonl`, `audit.jsonl`, and `manifest.json`.
 
 ## Key Metrics & Pricing
-- **Measured single-node throughput:** `23.9 rows/sec` against a local wiremock server (bound by the built-in `20 req/s` / `1,200 req/min` token-bucket rate limiter).
-- **Cluster target:** `1,500+ rows/sec` on `63` worker nodes (horizontal scaling; rows are independent).
+- **Measured single-node throughput:** `23.97 rows/sec` (`~24.0 rows/sec`) against a local wiremock server (rate-limiter-clamped by the built-in `20 req/s` / `1,200 req/min` default token-bucket rate limiter).
+- **Cluster target:** `1,500+ rows/sec` on `63` worker nodes (horizontal scaling; subject to TypeSafe org quota constraints of `80 req/s` and `100k tok/s` default unless raised).
 - **Pricing:** `$0.042 / 1M input tokens`, output tokens unmetered (~250k tokens/sec).
 - **API Endpoint:** `https://api.typesafe.ai/v1/systemone` (default model: `jev-latest`).
 - **Source & Packages:**
@@ -46,9 +46,17 @@ jev-curate filter <INPUT> [OPTIONS]
 - `JEV_MODEL`: Optional default model override (falls back to `jev-latest`).
 
 ### Output Files
-- `clean.jsonl` (or `clean.parquet` when `--format parquet` is used): Accepted rows, verbatim.
+- `clean.jsonl` (or `clean.part-*.parquet` / `clean.parquet` when `--format parquet` is used): Accepted rows, verbatim.
 - `rejected.jsonl`: Rejected rows with rejection reasons attached.
 - `errors.jsonl`: Rows where Jev evaluation failed (`Jev evaluation failed: ...`).
+- `audit.jsonl`: Per-row audit log recording `row_id`, `row_number`, `decision`, `rejection_reasons`, `scores`, `nouls`, `choices`, `probabilities`, `input_tokens`, `output_tokens`, `truncated`, and `model`.
+- `manifest.json`: Run summary metadata (`tool_version`, `model`, `preset`, `format`, `input`, row counts, `input_tokens`, `estimated_cost_usd`).
+
+### Exit Codes
+- `0`: Run completed cleanly with zero row-level errors.
+- `1`: Fatal CLI, auth, validation, or I/O error.
+- `2`: Run completed with one or more row-level failures written to `errors.jsonl`.
+- `130`: Interrupted by Ctrl+C (partial progress flushed).
 
 ---
 
@@ -126,7 +134,7 @@ Custom `.yaml`/`.yml`/`.json` files deserialize into `PresetConfig`:
 - `questions`: `map<string, JevQuestionConfig>` where each entry has `type` (`"noul"`, `"score"`, or `"choice"`), `instructions` (`string`), and optional `criteria` (JSON value).
 - `min_scores`: `map<string, f64>`
 - `reject_nouls`: `map<string, f64>` (reject if Noul probability `>= threshold`)
-- `min_confidence`: `f64` (fail-closed for `score`/`choice` answers missing confidence or below floor)
+- `min_confidence`: `f64` (fail-closed for `score`/`choice` answers missing confidence or below floor; `noul` skips `min_confidence` because its `[0.0, 1.0]` probability encodes certainty directly)
 - `allowed_choices`: `map<string, list<string>>` (optional; empty list allows any)
 - `policy`: `"all"` (default; all gates must pass) or `"any"` (passes if any Noul/Score/Choice gate passes; `min_confidence` is still enforced)
 

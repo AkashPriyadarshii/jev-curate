@@ -3,7 +3,7 @@ title: Benchmarks
 description: Measured throughput, latency, cost math, and reproducible mock-server benchmark instructions.
 ---
 
-`jev-curate` measures 24.0 rows/sec (42 ms/row) against an in-process wiremock server on a 4-core machine.
+`jev-curate` measures `23.97 rows/sec` (`~24.0 rows/sec`, `49.6–50.4 ms` p50 latency) against an in-process `wiremock` server on a 4-core machine. This mock harness is **rate-limiter-clamped** by `JevClient`'s built-in `20 req/sec` default token-bucket limiter.
 
 ## Reproducible local benchmark
 
@@ -19,31 +19,31 @@ Or invoke the Rust example directly:
 cargo run --release --example bench_mock
 ```
 
-The script boots an in-process wiremock server, mounts a canned response at the `systemone` path, and runs 120 identical rows through the real `JevClient` and `CurateFilter` pipeline twice: once at concurrency 1 and once at concurrency 32. Results are written to `bench/results/mock.json`.
+The script boots an in-process `wiremock` server, mounts a canned response at the `systemone` path, and runs 120 identical rows through the real `JevClient` and `CurateFilter` pipeline twice: once at concurrency 1 and once at concurrency 32. Results are written to `bench/results/mock.json`.
 
 ## Measured results
 
-| Run | Rows | Concurrency | Throughput | Latency |
+| Run | Rows | Concurrency | Throughput | p50 Latency |
 | --- | --- | --- | --- | --- |
-| Sequential | 120 | 1 | 24.0 rows/sec | 42 ms/row |
-| Concurrent | 120 | 32 | 24.0 rows/sec | 42 ms/row |
+| Sequential | 120 | 1 | 23.98 (~24.0) rows/sec | 49.6 ms |
+| Concurrent | 120 | 32 | 23.97 (~24.0) rows/sec | 50.4 ms |
 
 Hardware used for this run: Intel Core i3-1115G4 (2 cores, 4 threads), 8 GB RAM, Windows 11, release build.
 
-Sequential and concurrent runs hit the same 24.0 rows/sec ceiling because `JevClient` ships with a client-side token bucket rate limiter set to 20 req/sec (with short bursts above 20). TypeSafe's org default is 80 req/sec and 100,000 tok/sec.
+Sequential and concurrent runs hit essentially the same `23.97`/`24.0 rows/sec` ceiling because the mock harness is **rate-limiter-clamped** by `JevClient`'s built-in `20 req/sec` default token-bucket rate limiter (an initial 20-token burst plus steady `20 req/sec` refill over 120 rows yields ~`24.0 rows/sec`), not bound by CPU or local I/O.
 
-## Scaling arithmetic
+## Scaling arithmetic and org quota constraints
 
-Because rows are independent, horizontal scaling is linear across worker nodes at 24.0 rows/sec per node:
+Because rows are independent, theoretical horizontal scaling across independent workers at `23.97` (~`24.0`) rows/sec per node is:
 
-| Nodes | Expected rows/sec | Rough daily volume |
-| --- | --- | --- |
-| 1 | 24 | 2.1M |
-| 4 | 96 | 8.3M |
-| 16 | 384 | 33.2M |
-| 63 | 1,512 | 130M |
+| Nodes | Expected rows/sec | Rough daily volume | Org quota notes |
+| --- | --- | --- | --- |
+| 1 | 24.0 | 2.1M | Fits within default `80 req/sec`, `100k tok/sec` org quota |
+| 4 | 96 | 8.3M | Saturates `80 req/sec` default org cap (and `100k tok/sec` at ~1,040 tok/row) |
+| 16 | 384 | 33.2M | Requires raised org quota (`>320 req/sec`, `>100k tok/sec`) |
+| 63 | 1,512 | 130M | Requires enterprise/multi-org quota (`>1,260 req/sec`) |
 
-1,500+ rows/sec is a horizontal-scaling target (~63 workers at 24 rows/sec each), not a single-node benchmark.
+**Org quota constraints:** TypeSafe's default org quota is **`80 req/s`** and **`100k tok/s`**. Under a single org's default limits, multi-node runs above ~4 workers (at `20 req/s` each) or above `100k tok/s` aggregate input token rate will trigger `429` rate-limit backoff. Achieving the `1,500+ rows/sec` cluster target (~63 workers) requires raised enterprise org quotas or sharding across separate orgs—it is not a single-node benchmark or default single-org guarantee.
 
 ## Cost math
 

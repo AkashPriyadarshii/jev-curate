@@ -147,6 +147,24 @@ jobs:
           command: build
           args: --release -o dist --features python
           manylinux: auto
+      - name: Smoke-test wheel (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          python -m venv .smoke-venv
+          .smoke-venv/bin/pip install --force-reinstall dist/*.whl
+          .smoke-venv/bin/python -m unittest tests/test_python.py
+          rm -rf .smoke-venv
+      - name: Smoke-test wheel (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv .smoke-venv
+          $whl = Get-ChildItem -Path dist -Filter *.whl | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $whl) { throw "No wheel found in dist/" }
+          & .smoke-venv\Scripts\pip.exe install --force-reinstall $whl
+          & .smoke-venv\Scripts\python.exe -m unittest tests/test_python.py
+          Remove-Item -Recurse -Force .smoke-venv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wheels-${{ matrix.os }}

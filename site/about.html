@@ -119,7 +119,7 @@ Keywords: about jev-curate, jev-curate project, Akash Priyadarshi, Jev ecosystem
       <div class="hero-copy">
         <p class="eyebrow">Project status: beta</p>
         <h1>About jev-curate</h1>
-        <p class="lead">jev-curate is a Rust CLI that streams Parquet and JSONL rows through TypeSafe Jev judgments and writes accepted and rejected rows to two files. This page states what the project is, what it refuses to become, and who maintains it.</p>
+        <p class="lead">jev-curate is a Rust CLI that streams Parquet and JSONL rows through TypeSafe Jev judgments and writes five separated output artifacts (clean, rejected, errors, audit.jsonl, and manifest.json). This page states what the project is, what it refuses to become, and who maintains it.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="index.html#quickstart">Try it</a>
           <a class="btn btn-ghost" href="https://github.com/AkashPriyadarshii/jev-curate">The repository</a>
@@ -131,8 +131,8 @@ Keywords: about jev-curate, jev-curate project, Akash Priyadarshi, Jev ecosystem
   "language": "Rust",
   "io": ["parquet", "jsonl"],
   "engine": "TypeSafe Jev (jev-latest)",
-  "measured": "23.9 rows/sec, local wiremock (20 req/s limiter)",
-  "target": "1,500+ rows/sec, 63-node cluster" }</pre>
+  "measured": "23.97 rows/sec (~24.0 rows/sec), local wiremock (20 req/s limiter)",
+  "target": "1,500+ rows/sec, 63-node cluster (subject to org quota > 80 req/s, 100k tok/s)" }</pre>
       </div>
     </section>
 
