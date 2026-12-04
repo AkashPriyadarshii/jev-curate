@@ -37,21 +37,21 @@ jobs:
         run: cargo fmt --check
 
       - name: Cargo Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --all-targets --features python -- -D warnings
 
       - name: Cargo Check
-        run: cargo check --all-targets --all-features
+        run: cargo check --all-targets --features python
 
       - name: Cargo Test
-        run: cargo test --all-features --verbose
+        run: cargo test --features python --verbose
 
   msrv:
-    name: MSRV (1.85)
+    name: MSRV (1.88)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.85
+      - uses: dtolnay/rust-toolchain@1.88
       - uses: Swatinem/rust-cache@v2
 
       - name: Cargo Check (MSRV)

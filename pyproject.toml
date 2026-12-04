@@ -27,4 +27,4 @@ Issues = "https://github.com/AkashPriyadarshii/jev-curate/issues"
 
 [tool.maturin]
 module-name = "jev_curate"
-features = ["python"]
+features = ["python", "extension-module"]

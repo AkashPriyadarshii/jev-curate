@@ -164,7 +164,7 @@ pub mod pipeline {
             return None;
         }
         let mut out = [0u8; 32];
-        for (i, chunk) in bytes.chunks_exact(2).enumerate() {
+        for (i, chunk) in bytes.as_chunks::<2>().0.iter().enumerate() {
             let hi = (chunk[0] as char).to_digit(16)? as u8;
             let lo = (chunk[1] as char).to_digit(16)? as u8;
             out[i] = (hi << 4) | lo;
@@ -356,11 +356,11 @@ pub mod pipeline {
             if line.trim().is_empty() {
                 continue;
             }
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
-                if let Some(rec) = v.get("record").and_then(|x| x.as_str()) {
-                    seen.insert(sha256_bytes(rec.as_bytes()));
-                    continue;
-                }
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line)
+                && let Some(rec) = v.get("record").and_then(|x| x.as_str())
+            {
+                seen.insert(sha256_bytes(rec.as_bytes()));
+                continue;
             }
             seen.insert(sha256_bytes(line.as_bytes()));
         }
@@ -507,10 +507,10 @@ pub mod pipeline {
         if !config.rps.is_finite() || config.rps < 0.0 {
             anyhow::bail!("--rps must be >= 0.0 (got {})", config.rps);
         }
-        if let Some(tps_val) = config.tps {
-            if !tps_val.is_finite() || tps_val <= 0.0 {
-                anyhow::bail!("--tps must be > 0.0 (got {})", tps_val);
-            }
+        if let Some(tps_val) = config.tps
+            && (!tps_val.is_finite() || tps_val <= 0.0)
+        {
+            anyhow::bail!("--tps must be > 0.0 (got {})", tps_val);
         }
         if config.stdout && config.format == OutputFormat::Parquet {
             anyhow::bail!("--stdout is only supported with --format jsonl");
@@ -625,12 +625,11 @@ pub mod pipeline {
                 InputSource::RemoteUrl(url) => {
                     let http = remote_http_client()?;
                     let mut req = http.get(&url);
-                    if url.starts_with("https://huggingface.co/") {
-                        if let Ok(token) = std::env::var("HF_TOKEN") {
-                            if !token.trim().is_empty() {
-                                req = req.bearer_auth(token);
-                            }
-                        }
+                    if url.starts_with("https://huggingface.co/")
+                        && let Ok(token) = std::env::var("HF_TOKEN")
+                        && !token.trim().is_empty()
+                    {
+                        req = req.bearer_auth(token);
                     }
                     let res_opt = tokio::select! {
                         biased;
@@ -1042,13 +1041,14 @@ pub mod pipeline {
             Err(e) => anyhow::bail!("Writer task failed: {}", e),
         }
 
-        if let Some(p_res) = producer_res {
-            if !cancelled && !interrupted {
-                match p_res {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => anyhow::bail!("Failed to read dataset: {}", e),
-                    Err(e) => anyhow::bail!("Reader task failed: {}", e),
-                }
+        if let Some(p_res) = producer_res
+            && !cancelled
+            && !interrupted
+        {
+            match p_res {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => anyhow::bail!("Failed to read dataset: {}", e),
+                Err(e) => anyhow::bail!("Reader task failed: {}", e),
             }
         }
 

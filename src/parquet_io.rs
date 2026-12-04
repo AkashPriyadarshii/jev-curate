@@ -157,33 +157,33 @@ fn available_column_names(schema: &arrow::datatypes::Schema) -> Vec<&str> {
 
 impl ParquetTextPlan {
     fn resolve(schema: &arrow::datatypes::Schema, cols: Option<&[String]>) -> Result<Self> {
-        if let Some(wanted) = cols {
-            if !wanted.is_empty() {
-                let mut resolved = Vec::with_capacity(wanted.len());
-                for req in wanted {
-                    let idx = find_field_index(schema, req).ok_or_else(|| {
+        if let Some(wanted) = cols
+            && !wanted.is_empty()
+        {
+            let mut resolved = Vec::with_capacity(wanted.len());
+            for req in wanted {
+                let idx = find_field_index(schema, req).ok_or_else(|| {
                         anyhow::anyhow!(
                             "Requested column '{}' not found in Parquet schema (available columns: {:?})",
                             req,
                             available_column_names(schema)
                         )
                     })?;
-                    let field = schema.field(idx);
-                    if !is_supported_text_type(field.data_type()) {
-                        anyhow::bail!(
-                            "Requested column '{}' has unsupported type {:?} (expected Utf8, LargeUtf8, or Utf8View)",
-                            field.name(),
-                            field.data_type()
-                        );
-                    }
-                    resolved.push(ResolvedCol {
-                        display_name: req.clone(),
-                        field_name: field.name().clone(),
-                        root_idx: idx,
-                    });
+                let field = schema.field(idx);
+                if !is_supported_text_type(field.data_type()) {
+                    anyhow::bail!(
+                        "Requested column '{}' has unsupported type {:?} (expected Utf8, LargeUtf8, or Utf8View)",
+                        field.name(),
+                        field.data_type()
+                    );
                 }
-                return Ok(Self::ExplicitCols(resolved));
+                resolved.push(ResolvedCol {
+                    display_name: req.clone(),
+                    field_name: field.name().clone(),
+                    root_idx: idx,
+                });
             }
+            return Ok(Self::ExplicitCols(resolved));
         }
 
         let make_col = |idx: usize| -> ResolvedCol {
@@ -197,10 +197,10 @@ impl ParquetTextPlan {
 
         let find_text_col = |candidates: &[&str]| -> Option<ResolvedCol> {
             for candidate in candidates {
-                if let Some(idx) = find_field_index(schema, candidate) {
-                    if is_supported_text_type(schema.field(idx).data_type()) {
-                        return Some(make_col(idx));
-                    }
+                if let Some(idx) = find_field_index(schema, candidate)
+                    && is_supported_text_type(schema.field(idx).data_type())
+                {
+                    return Some(make_col(idx));
                 }
             }
             None
@@ -357,13 +357,13 @@ impl DatasetReader {
         let schema = builder.schema().clone();
 
         if schema.fields().is_empty() && builder.metadata().file_metadata().num_rows() == 0 {
-            if let Some(wanted) = cols {
-                if !wanted.is_empty() {
-                    anyhow::bail!(
-                        "Requested column '{}' not found in empty Parquet schema",
-                        wanted[0]
-                    );
-                }
+            if let Some(wanted) = cols
+                && !wanted.is_empty()
+            {
+                anyhow::bail!(
+                    "Requested column '{}' not found in empty Parquet schema",
+                    wanted[0]
+                );
             }
             return Ok(());
         }
@@ -592,23 +592,23 @@ impl DatasetReader {
     pub fn extract_jsonl_text(line: &str, cols: Option<&[String]>) -> String {
         let trimmed = line.trim();
         if let Ok(json) = serde_json::from_str::<serde_json::Value>(trimmed) {
-            if let Some(wanted) = cols {
-                if !wanted.is_empty() {
-                    let parts: Vec<String> = wanted
-                        .iter()
-                        .filter_map(|c| {
-                            json.get(c).and_then(|v| v.as_str()).map(|s| {
-                                if wanted.len() > 1 {
-                                    format!("{}: {}", c, s)
-                                } else {
-                                    s.to_string()
-                                }
-                            })
+            if let Some(wanted) = cols
+                && !wanted.is_empty()
+            {
+                let parts: Vec<String> = wanted
+                    .iter()
+                    .filter_map(|c| {
+                        json.get(c).and_then(|v| v.as_str()).map(|s| {
+                            if wanted.len() > 1 {
+                                format!("{}: {}", c, s)
+                            } else {
+                                s.to_string()
+                            }
                         })
-                        .collect();
-                    if !parts.is_empty() {
-                        return parts.join("\n\n");
-                    }
+                    })
+                    .collect();
+                if !parts.is_empty() {
+                    return parts.join("\n\n");
                 }
             }
             if let (Some(inst), Some(resp)) = (
@@ -741,12 +741,12 @@ impl ParquetWriter {
     ) -> Result<Self> {
         let path = out_dir.as_ref().join(name);
         let tmp_path = out_dir.as_ref().join(format!("{}.tmp", name));
-        if let Some(parent) = tmp_path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).with_context(|| {
-                    format!("Failed to create output directory {}", parent.display())
-                })?;
-            }
+        if let Some(parent) = tmp_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).with_context(|| {
+                format!("Failed to create output directory {}", parent.display())
+            })?;
         }
         let file = File::create(&tmp_path)
             .with_context(|| format!("Failed to create {}", tmp_path.display()))?;
@@ -803,15 +803,14 @@ impl ParquetWriter {
                 continue;
             };
             let trimmed = name.strip_suffix(".tmp").unwrap_or(name);
-            if let Some(rest) = trimmed.strip_prefix("clean.part-") {
-                if let Some(num_str) = rest.strip_suffix(".parquet") {
-                    if let Ok(idx) = num_str.parse::<usize>() {
-                        max_idx = Some(match max_idx {
-                            Some(cur) => cur.max(idx),
-                            None => idx,
-                        });
-                    }
-                }
+            if let Some(rest) = trimmed.strip_prefix("clean.part-")
+                && let Some(num_str) = rest.strip_suffix(".parquet")
+                && let Ok(idx) = num_str.parse::<usize>()
+            {
+                max_idx = Some(match max_idx {
+                    Some(cur) => cur.max(idx),
+                    None => idx,
+                });
             }
         }
         Ok(max_idx.map_or(0, |m| m + 1))

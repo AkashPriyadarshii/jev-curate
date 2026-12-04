@@ -90,15 +90,15 @@ impl RateLimiter {
                 let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
 
                 // If we already slept to our reserved slot and no backoff occurred while waiting, proceed.
-                if let Some(prev_ep) = reserved_epoch {
-                    if prev_ep == state.backoff_epoch {
-                        if let Some(b) = state.backoff_until {
-                            if now >= b {
-                                state.backoff_until = None;
-                            }
-                        }
-                        return;
+                if let Some(prev_ep) = reserved_epoch
+                    && prev_ep == state.backoff_epoch
+                {
+                    if let Some(b) = state.backoff_until
+                        && now >= b
+                    {
+                        state.backoff_until = None;
                     }
+                    return;
                 }
 
                 let base_floor = match state.backoff_until {
@@ -208,17 +208,17 @@ impl RateLimiter {
     /// Records a successful request for AIMD gradual additive recovery toward configured limits.
     pub fn record_success(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let (Some(curr), Some(base)) = (state.current_rps, state.base_rps) {
-            if curr < base {
-                let step = (base * 0.05).max(0.05);
-                state.current_rps = Some((curr + step).min(base));
-            }
+        if let (Some(curr), Some(base)) = (state.current_rps, state.base_rps)
+            && curr < base
+        {
+            let step = (base * 0.05).max(0.05);
+            state.current_rps = Some((curr + step).min(base));
         }
-        if let (Some(curr), Some(base)) = (state.current_tps, state.base_tps) {
-            if curr < base {
-                let step = (base * 0.05).max(1.0);
-                state.current_tps = Some((curr + step).min(base));
-            }
+        if let (Some(curr), Some(base)) = (state.current_tps, state.base_tps)
+            && curr < base
+        {
+            let step = (base * 0.05).max(1.0);
+            state.current_tps = Some((curr + step).min(base));
         }
     }
 

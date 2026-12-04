@@ -572,20 +572,20 @@ impl JevClient {
             if let Ok(ms) = trimmed.parse::<u64>() {
                 return Some(Duration::from_millis(ms.min(60_000)));
             }
-            if let Ok(ms_f) = trimmed.parse::<f64>() {
-                if ms_f.is_finite() && ms_f >= 0.0 {
-                    return Some(Duration::from_millis((ms_f.min(60_000.0)) as u64));
-                }
+            if let Ok(ms_f) = trimmed.parse::<f64>()
+                && ms_f.is_finite()
+                && ms_f >= 0.0
+            {
+                return Some(Duration::from_millis((ms_f.min(60_000.0)) as u64));
             }
         }
         if let Some(v) = res
             .headers()
             .get("retry-after")
             .and_then(|h| h.to_str().ok())
+            && let Some(d) = parse_retry_delay_secs(v)
         {
-            if let Some(d) = parse_retry_delay_secs(v) {
-                return Some(d);
-            }
+            return Some(d);
         }
         None
     }
