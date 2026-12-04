@@ -25,9 +25,13 @@ Run `jev-curate --help` or `jev-curate filter --help` to print options, and `jev
 | `--model` | `jev-latest` | Jev model name. Falls back to `JEV_MODEL` env var, then `jev-latest`. |
 | `--format` | `jsonl` | Output format for clean rows: `jsonl` or `parquet` (`.parquet` input required for `parquet` output). |
 | `--resume` | `false` | Resume an interrupted run from existing output files without truncating them. |
+| `--skip-errors` | `false` | With `--resume`, also skip rows already recorded in `errors.jsonl` instead of retrying them. |
 | `--endpoint` | None | Custom API endpoint URL for offline mock testing. Falls back to `TYPESAFE_ENDPOINT` env var. |
 | `--stdout` | `false` | Stream clean rows to stdout for Unix pipes. Requires `--format jsonl`. |
 | `--column` | None | Single column name or comma-separated list of columns to extract text from. |
+| `--rps` | `20.0` | Request rate limit in requests per second. Set `0.0` to remove the cap. Negative values are rejected. |
+| `--tps` | None | Optional token rate limit in tokens per second. |
+| `--allow-custom-endpoint-auth` | `false` | Send the `Authorization: Bearer` header to a custom non-loopback `--endpoint`. By default, `jev-curate` sends it only to `api.typesafe.ai` and loopback hosts. |
 
 ## Output artifacts
 
@@ -60,7 +64,7 @@ Each line in `audit.jsonl` is a JSON object with:
 
 ## Rate limits and input ceiling
 
-- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` with automatic `429` backoff (TypeSafe's org quota default is `80 req/sec` and `100,000 tok/sec`).
+- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` with automatic `429` backoff (TypeSafe's org quota default is `80 req/sec` and `100,000 tok/sec`). Change the request rate with `--rps` and add a token rate cap with `--tps`.
 - **Input ceiling:** Text payloads are subject to a `32k-char` ceiling per row.
 
 ## Exit codes
