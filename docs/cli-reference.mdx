@@ -30,7 +30,7 @@ Run `jev-curate --help` or `jev-curate filter --help` to print options, and `jev
 | `--stdout` | `false` | Stream clean rows to stdout for Unix pipes. Requires `--format jsonl`. |
 | `--column` | None | Single column name or comma-separated list of columns to extract text from. |
 | `--rps` | `20.0` | Request rate limit in requests per second. Set `0.0` to remove the cap. Negative values are rejected. |
-| `--tps` | None | Optional token rate limit in tokens per second. |
+| `--tps` | None | Optional limit on estimated input tokens per second. Each request is estimated as its body size in bytes divided by 4 (minimum 1). Output tokens are not counted, so actual token use can exceed this value. |
 | `--allow-custom-endpoint-auth` | `false` | Send the `Authorization: Bearer` header to a custom non-loopback `--endpoint`. By default, `jev-curate` sends it only to `api.typesafe.ai` and loopback hosts. |
 
 ## Output artifacts
@@ -64,7 +64,7 @@ Each line in `audit.jsonl` is a JSON object with:
 
 ## Rate limits and input ceiling
 
-- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` with automatic `429` backoff (TypeSafe's org quota default is `80 req/sec` and `100,000 tok/sec`). Change the request rate with `--rps` and add a token rate cap with `--tps`.
+- **Rate limit:** The built-in rate limiter defaults to `20 req/sec` with automatic `429` backoff (TypeSafe's org quota default is `80 req/sec` and `100,000 tok/sec`). Change the request rate with `--rps`. Use `--tps` to limit the estimated input-token rate (request body bytes / 4). Output tokens are not counted, so actual token use can exceed `--tps`.
 - **Input ceiling:** Text payloads are subject to a `32k-char` ceiling per row.
 
 ## Exit codes
