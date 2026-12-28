@@ -263,7 +263,7 @@ All tests run against an in-process mock server with zero live API credits in CI
 - [`tdlib-android`](https://github.com/AkashPriyadarshii/tdlib-android): Precompiled TDLib binaries for four Android ABIs
 - [`kharcha`](https://github.com/AkashPriyadarshii/kharcha): Offline-first UPI expense tracker for Android
 
-**Author:** **Akash Priyadarshi** (Patna, Bihar, India) · [GitHub](https://github.com/AkashPriyadarshii) · [Portfolio](https://akashpriyadarshi.is-a.dev) · [Project page](https://akashpriyadarshi.is-a.dev/projects/jev-curate/) · [LinkedIn](https://linkedin.com/in/akashpriyadarshii) · [Resume](https://akashpriyadarshii.github.io/Resume/) · [X](https://x.com/Akash__ydv001) · [Threads](https://www.threads.net/@akash.priyadarshii) · [Instagram](https://www.instagram.com/akash.priyadarshii/) · [Reddit](https://reddit.com/user/akashpriyadarshii)
+**Author:** **Akash Priyadarshi** (Patna, Bihar, India) · [GitHub](https://github.com/AkashPriyadarshii) · [Portfolio](https://akashpriyadarshi.is-a.dev) · [Project page](https://akashpriyadarshi.is-a.dev/projects/jev-curate/) · [LinkedIn](https://linkedin.com/in/akashpriyadarshii) · [Resume](https://akashpriyadarshii.github.io/Resume/) · [X](https://x.com/Akash__ydv001) · [Threads](https://www.threads.net/@akash.priyadarshii) · [Instagram](https://www.instagram.com/akash.priyadarshii/)
 
 <p>
   <a href="https://buymeacoffee.com/AkashPriyadarshi"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
